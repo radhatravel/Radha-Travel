@@ -34,6 +34,9 @@ app.use(
         env.corsOrigins.includes("*") ||
         env.corsOrigins.includes(origin) ||
         origin.endsWith(".pages.dev") ||
+        origin.endsWith(".workers.dev") ||
+        origin === "https://radhatravel.in" ||
+        origin === "https://www.radhatravel.in" ||
         origin.startsWith("http://localhost:") ||
         origin.startsWith("http://127.0.0.1:");
       callback(null, allowed);
