@@ -680,7 +680,8 @@ export function CrmSystemPage({
     );
   }
 
-  const currentMeta = TAB_TITLES[activeTab];
+  const currentMeta = TAB_TITLES[activeTab] ?? TAB_TITLES.overview;
+  const activeRoleMeta = ROLE_META[activeUser.role] ?? ROLE_META.audit_viewer;
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white border-r border-slate-200 text-slate-800">
@@ -765,7 +766,7 @@ export function CrmSystemPage({
             {activeUser.name}
           </p>
           <p className="text-[10.5px] font-semibold text-[#c58800]">
-            {ROLE_META[activeUser.role].label}
+            {activeRoleMeta.label}
           </p>
         </div>
       </div>
@@ -825,7 +826,7 @@ export function CrmSystemPage({
           </div>
         </div>
         <span className="mt-2 inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-[#06214c]">
-          {ROLE_META[activeUser.role].label}
+          {activeRoleMeta.label}
         </span>
       </div>
 
@@ -928,7 +929,7 @@ export function CrmSystemPage({
                     {currentMeta.title}
                   </h1>
                   <p className="text-[10px] font-medium text-slate-400 truncate leading-tight">
-                    {ROLE_META[activeUser.role].label}
+                    {activeRoleMeta.label}
                   </p>
                 </div>
 
@@ -996,7 +997,7 @@ export function CrmSystemPage({
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-[#06214c]">
                   <ShieldCheck className="h-3.5 w-3.5 text-[#c58800]" />
-                  {activeUser.name} ({ROLE_META[activeUser.role].label})
+                  {activeUser.name} ({activeRoleMeta.label})
                 </span>
               )}
 

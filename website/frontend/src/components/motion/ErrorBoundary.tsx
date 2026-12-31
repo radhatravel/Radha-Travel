@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { isChunkLoadError } from "./lazyWithRetry";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -6,24 +7,41 @@ interface ErrorBoundaryProps {
 
 interface ErrorBoundaryState {
   hasError: boolean;
+  errorMessage: string;
 }
+
+const EB_RELOAD_KEY = "radha_eb_chunk_reload_at";
 
 /**
  * Graceful fallback boundary catching runtime render errors or failed
- * lazy-loaded route chunks on flaky mobile networks.
+ * lazy-loaded route chunks on flaky mobile networks or after deploys.
  */
 export class ErrorBoundary extends Component<
   ErrorBoundaryProps,
   ErrorBoundaryState
 > {
-  state: ErrorBoundaryState = { hasError: false };
+  state: ErrorBoundaryState = { hasError: false, errorMessage: "" };
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true };
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error?.message || "Unexpected render error",
+    };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Application render error:", error, info.componentStack);
+    if (isChunkLoadError(error)) {
+      try {
+        const last = Number(window.sessionStorage.getItem(EB_RELOAD_KEY) || "0");
+        if (Date.now() - last > 15_000) {
+          window.sessionStorage.setItem(EB_RELOAD_KEY, String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
   }
 
   private handleReload = () => {
@@ -31,7 +49,10 @@ export class ErrorBoundary extends Component<
   };
 
   private handleGoHome = () => {
-    this.setState({ hasError: false });
+    this.setState({ hasError: false, errorMessage: "" });
+    if (window.location.pathname && window.location.pathname !== "/") {
+      window.history.replaceState(null, "", "/");
+    }
     window.location.hash = "hero-section";
   };
 
@@ -53,6 +74,11 @@ export class ErrorBoundary extends Component<
             A network interruption or temporary glitch prevented this section from
             loading. Reload to get the latest version cleanly.
           </p>
+          {this.state.errorMessage && (
+            <p className="mt-2 rounded-lg bg-[#faf7f2] border border-[#efe7da] px-3 py-1.5 font-mono text-[11px] text-[#5a6270] break-words">
+              {this.state.errorMessage}
+            </p>
+          )}
           <div className="mt-5 flex items-center justify-center gap-2.5">
             <button
               type="button"

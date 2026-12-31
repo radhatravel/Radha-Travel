@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import { AnnouncementBar } from "./components/layout/AnnouncementBar";
 import { Preloader } from "./components/layout/Preloader";
@@ -6,6 +6,7 @@ import { Navbar } from "./components/layout/Navbar";
 import { HeroSkeleton } from "./components/hero/HeroSkeleton";
 import type { TargetedRoute } from "./components/hero/HeroTripForm";
 import { ErrorBoundary } from "./components/motion/ErrorBoundary";
+import { lazyWithRetry } from "./components/motion/lazyWithRetry";
 import {
   FooterSkeleton,
   RoutePageSkeleton,
@@ -17,108 +18,108 @@ import {
   getManagedPackages,
 } from "./data/packagesData";
 
-const SecondSectionSkeleton = lazy(() =>
+const SecondSectionSkeleton = lazyWithRetry(() =>
   import("./components/sections/SecondSectionSkeleton").then((m) => ({
     default: m.SecondSectionSkeleton,
   }))
 );
-const PackagesPage = lazy(() =>
+const PackagesPage = lazyWithRetry(() =>
   import("./components/sections/PackagesPage").then((m) => ({
     default: m.PackagesPage,
   }))
 );
-const PackageDetailPage = lazy(() =>
+const PackageDetailPage = lazyWithRetry(() =>
   import("./components/sections/PackageDetailPage").then((m) => ({
     default: m.PackageDetailPage,
   }))
 );
-const BusServicesPage = lazy(() =>
+const BusServicesPage = lazyWithRetry(() =>
   import("./components/sections/BusServicesPage").then((m) => ({
     default: m.BusServicesPage,
   }))
 );
-const ReviewsPage = lazy(() =>
+const ReviewsPage = lazyWithRetry(() =>
   import("./components/sections/ReviewsPage").then((m) => ({
     default: m.ReviewsPage,
   }))
 );
-const CrmSystemPage = lazy(() =>
+const CrmSystemPage = lazyWithRetry(() =>
   import("./components/sections/CrmSystemPage").then((m) => ({
     default: m.CrmSystemPage,
   }))
 );
-const PublicBillPage = lazy(() =>
+const PublicBillPage = lazyWithRetry(() =>
   import("./components/sections/PublicBillPage").then((m) => ({
     default: m.PublicBillPage,
   }))
 );
-const AboutSection = lazy(() =>
+const AboutSection = lazyWithRetry(() =>
   import("./components/sections/AboutSection").then((m) => ({
     default: m.AboutSection,
   }))
 );
-const AboutPage = lazy(() =>
+const AboutPage = lazyWithRetry(() =>
   import("./components/sections/AboutPage").then((m) => ({
     default: m.AboutPage,
   }))
 );
-const FourthSectionSkeleton = lazy(() =>
+const FourthSectionSkeleton = lazyWithRetry(() =>
   import("./components/sections/FourthSectionSkeleton").then((m) => ({
     default: m.FourthSectionSkeleton,
   }))
 );
-const ServicesSection = lazy(() =>
+const ServicesSection = lazyWithRetry(() =>
   import("./components/sections/ServicesSection").then((m) => ({
     default: m.ServicesSection,
   }))
 );
-const FaqSection = lazy(() =>
+const FaqSection = lazyWithRetry(() =>
   import("./components/sections/ServicesSection").then((m) => ({
     default: m.FaqSection,
   }))
 );
-const ReviewsSection = lazy(() =>
+const ReviewsSection = lazyWithRetry(() =>
   import("./components/sections/ReviewsSection").then((m) => ({
     default: m.ReviewsSection,
   }))
 );
-const GallerySection = lazy(() =>
+const GallerySection = lazyWithRetry(() =>
   import("./components/sections/GalleryPage").then((m) => ({
     default: m.GallerySection,
   }))
 );
-const GalleryPage = lazy(() =>
+const GalleryPage = lazyWithRetry(() =>
   import("./components/sections/GalleryPage").then((m) => ({
     default: m.GalleryPage,
   }))
 );
-const BlogPage = lazy(() =>
+const BlogPage = lazyWithRetry(() =>
   import("./components/sections/BlogPage").then((m) => ({
     default: m.BlogPage,
   }))
 );
-const LegalPolicyPage = lazy(() =>
+const LegalPolicyPage = lazyWithRetry(() =>
   import("./components/sections/LegalPolicyPage").then((m) => ({
     default: m.LegalPolicyPage,
   }))
 );
 import type { LegalPolicySlug } from "./components/sections/LegalPolicyPage";
-const ContactSection = lazy(() =>
+const ContactSection = lazyWithRetry(() =>
   import("./components/sections/ContactSection").then((m) => ({
     default: m.ContactSection,
   }))
 );
-const ContactPage = lazy(() =>
+const ContactPage = lazyWithRetry(() =>
   import("./components/sections/ContactPage").then((m) => ({
     default: m.ContactPage,
   }))
 );
-const BookTripPage = lazy(() =>
+const BookTripPage = lazyWithRetry(() =>
   import("./components/sections/BookTripPage").then((m) => ({
     default: m.BookTripPage,
   }))
 );
-const FooterSection = lazy(() =>
+const FooterSection = lazyWithRetry(() =>
   import("./components/layout/FooterSection").then((m) => ({
     default: m.FooterSection,
   }))
