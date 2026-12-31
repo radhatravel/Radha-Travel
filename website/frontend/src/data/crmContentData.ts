@@ -64,8 +64,8 @@ export interface CrmGalleryItem {
   storage?: "cloudinary" | "local";
 }
 
-export const CRM_BLOGS_KEY = "radha_crm_blogs_v1";
-export const CRM_OFFERS_KEY = "radha_crm_offers_v1";
+export const CRM_BLOGS_KEY = "radha_crm_blogs_v2";
+export const CRM_OFFERS_KEY = "radha_crm_offers_v2";
 export const CRM_VEHICLES_KEY = "radha_crm_vehicles_v1";
 export const CRM_GALLERY_KEY = "radha_crm_gallery_v3";
 
@@ -73,77 +73,9 @@ export const CRM_GALLERY_KEY = "radha_crm_gallery_v3";
 // Seeded Initial Data
 // ============================================================================
 
-const INITIAL_BLOGS: CrmBlogPost[] = [
-  {
-    id: "blog-1",
-    title: "Pune to Ujjain & Omkareshwar 5-Day Group Yatra Checklist",
-    category: "Yatra Guide",
-    destination: "Ujjain & Omkareshwar",
-    readTime: "4 min read",
-    summary:
-      "Darshan timing tips, highway halt stops, and ideal 17 Seater AC Force Urbania packing guide for Pune families.",
-    published: true,
-    updatedAt: "2026-12-20",
-  },
-  {
-    id: "blog-2",
-    title: "13 vs 17 Seater AC Force Urbania: Which Should You Book?",
-    category: "Fleet Tips",
-    destination: "Maharashtra & Outstation",
-    readTime: "3 min read",
-    summary:
-      "Compare luggage capacity, pushback legroom, and per-km extra rates between 13 and 17-seater Urbania vans.",
-    published: true,
-    updatedAt: "2026-12-22",
-  },
-  {
-    id: "blog-3",
-    title: "Ashtavinayak Darshan Weekend Route from Hadapsar, Pune",
-    category: "Travel News",
-    destination: "Ashtavinayak Circuit",
-    readTime: "5 min read",
-    summary:
-      "Complete temple sequence, morning departure timings, and AC Mono Bus tariff highlights for group yatras.",
-    published: false,
-    updatedAt: "2026-12-24",
-  },
-];
+const INITIAL_BLOGS: CrmBlogPost[] = [];
 
-const INITIAL_OFFERS: CrmOfferItem[] = [
-  {
-    id: "offer-1",
-    title: "Early Bird Group Yatra Discount",
-    code: "YATRA1000",
-    discountLabel: "₹1,000 OFF",
-    applicableTo: "Ujjain, Ayodhya & Tirupati Tours",
-    validUntil: "2027-02-28",
-    description:
-      "Flat ₹1,000 discount on advance group bookings of 4+ seats made 15 days prior.",
-    active: true,
-  },
-  {
-    id: "offer-2",
-    title: "Weekend Mahabaleshwar & Konkan Special",
-    code: "URBANIA10",
-    discountLabel: "10% OFF",
-    applicableTo: "13 & 17 Seater AC Urbania",
-    validUntil: "2027-01-31",
-    description:
-      "10% savings on Fri–Sun outstation rentals departing from Hadapsar, Pune.",
-    active: true,
-  },
-  {
-    id: "offer-3",
-    title: "Corporate & Wedding Fleet Bulk Tariff",
-    code: "RADHAFLEET",
-    discountLabel: "Zero Permit Fee",
-    applicableTo: "AC Mono Bus & Luxury Coaches",
-    validUntil: "2027-03-31",
-    description:
-      "Special GST-billed multi-bus combo tariff for corporate retreats & weddings.",
-    active: false,
-  },
-];
+const INITIAL_OFFERS: CrmOfferItem[] = [];
 
 const INITIAL_VEHICLES: CrmVehicleItem[] = [
   {
@@ -210,7 +142,7 @@ function safeReadList<T>(key: string, fallback: T[]): T[] {
     const raw = window.localStorage.getItem(key);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as T[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback;
+    return Array.isArray(parsed) ? parsed : fallback;
   } catch {
     return fallback;
   }

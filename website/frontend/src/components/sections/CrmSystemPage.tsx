@@ -70,6 +70,10 @@ import {
   type CrmRoleId,
   type CrmStaffMember,
 } from "../../data/crmStore";
+import {
+  fetchCloudGalleryItems,
+  mergeGalleryWithCloud,
+} from "../../data/mediaApi";
 import { PACKAGES_STORE_EVENT, type TourPackage } from "../../data/packagesData";
 import { RADHA_BRAND } from "../../data/radhaTravelData";
 import {
@@ -258,8 +262,14 @@ export function CrmSystemPage({
   const [offers, setOffers] = useState<CrmOfferItem[]>(loadCrmOffers);
   const [vehicles, setVehicles] = useState<CrmVehicleItem[]>(loadCrmVehicles);
   const [gallery, setGallery] = useState<CrmGalleryItem[]>(loadCrmGallery);
+  const [cloudGallery, setCloudGallery] = useState<CrmGalleryItem[]>([]);
   const [reviews, setReviews] = useState<PublicReview[]>(loadPublicReviews);
   const [auditLogs, setAuditLogs] = useState<CrmAuditLog[]>(loadAuditLogs);
+
+  const syncedGallery = useMemo(
+    () => mergeGalleryWithCloud(gallery, cloudGallery),
+    [gallery, cloudGallery]
+  );
 
   const activeUser = staff.find((s) => s.id === activeStaffId) ?? staff[0];
   const isSuperAdmin = activeUser.role === "super_admin";
@@ -289,6 +299,12 @@ export function CrmSystemPage({
     robotsMeta.content = "noindex, nofollow";
     document.head.appendChild(robotsMeta);
 
+    const syncCloudGallery = () => {
+      void fetchCloudGalleryItems().then((remote) => {
+        if (remote) setCloudGallery(remote);
+      });
+    };
+
     const syncCrm = () => {
       setBookings(loadCrmBookings());
       setCustomers(loadCrmCustomers());
@@ -300,10 +316,12 @@ export function CrmSystemPage({
       setActiveStaffId(loadActiveStaffId());
       setAuditLogs(loadAuditLogs());
       setPermVersion((v) => v + 1);
+      syncCloudGallery();
     };
     const syncPkgs = () => setPackages(loadManagedPackages());
     const syncReviews = () => setReviews(loadPublicReviews());
 
+    syncCloudGallery();
     window.addEventListener(CRM_STORE_EVENT, syncCrm);
     window.addEventListener(PACKAGES_STORE_EVENT, syncPkgs);
     window.addEventListener(REVIEW_STORE_EVENT, syncReviews);
@@ -558,7 +576,7 @@ export function CrmSystemPage({
     if (id === "vehicles") return vehicles.length;
     if (id === "offers") return offers.filter((o) => o.active).length;
     if (id === "blogs") return blogs.filter((b) => b.published).length;
-    if (id === "gallery") return gallery.length;
+    if (id === "gallery") return syncedGallery.length;
     if (id === "bookings") return bookings.filter((b) => b.status === "Enquiry").length;
     if (id === "customers") return customers.length;
     if (id === "reviews") return reviews.length;
@@ -1184,6 +1202,7 @@ export function CrmSystemPage({
               role={activeUser.role}
               onUpdateGallery={(next, action, target, details) => {
                 setGallery(next);
+                setCloudGallery(next.filter((g) => g.storage === "cloudinary"));
                 saveCrmGallery(next);
                 setAuditLogs(
                   appendAuditLog({
