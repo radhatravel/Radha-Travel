@@ -54,7 +54,7 @@ export const RADHA_BRAND = {
   phoneRaw: "919011058046",
   contacts: OFFICIAL_CONTACTS,
   email: "info@radhatravel.in",
-  website: "https://radhatravel.in/",
+  website: "https://radha-travel.pages.dev/",
   address: "Radha Travels, Hadapsar, Pune, Maharashtra, India",
   logoUrl: "/images/radha-travel-logo.webp?v=4",
   footerLogoUrl: "/images/radha-travel-logo-footer.webp?v=2",

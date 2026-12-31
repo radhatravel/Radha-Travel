@@ -21,7 +21,7 @@ services:
       - key: AUDIT_LOG_TTL_DAYS
         value: "180"
       - key: CORS_ORIGIN
-        sync: false
+        value: https://radha-travel.pages.dev,https://radhatravel.in,https://www.radhatravel.in
       - key: PUBLIC_BACKEND_URL
         sync: false
       - key: CLOUDINARY_CLOUD_NAME

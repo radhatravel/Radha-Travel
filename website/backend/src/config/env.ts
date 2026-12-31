@@ -35,7 +35,8 @@ export const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   isProd: process.env.NODE_ENV === "production",
   corsOrigins: parseCsvList(
-    process.env.CORS_ORIGIN || "http://localhost:5173,http://localhost:4173"
+    process.env.CORS_ORIGIN ||
+      "http://localhost:5173,http://localhost:4173,https://radha-travel.pages.dev"
   ),
 
   // MongoDB Atlas M0 (512 MB Free Forever)
@@ -103,7 +104,8 @@ export const env = {
   // Business Info (used in WA templates & printable E-Bills)
   businessName: process.env.BUSINESS_NAME || "Radha Travels",
   businessPhone: process.env.BUSINESS_PHONE || "+91 98765 43210",
-  businessWebsite: process.env.BUSINESS_WEBSITE || "https://radhatravel.in",
+  businessWebsite:
+    process.env.BUSINESS_WEBSITE || "https://radha-travel.pages.dev",
   businessGstin: (process.env.BUSINESS_GSTIN || "").trim(),
 
   // Anti-ban & dedup windows

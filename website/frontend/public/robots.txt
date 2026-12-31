@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /crm
 
-Sitemap: https://radhatravel.in/sitemap.xml
+Sitemap: https://radha-travel.pages.dev/sitemap.xml

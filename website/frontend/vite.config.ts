@@ -31,7 +31,7 @@ function dynamicOgOriginPlugin(): Plugin {
           const contentType = String(response.getHeader("content-type") ?? "");
           if (typeof chunk === "string" && contentType.includes("text/html")) {
             const rewritten = chunk.replaceAll(
-              "https://radhatravel.in",
+              "https://radha-travel.pages.dev",
               `https://${host}`
             );
             response.removeHeader?.("content-length");
