@@ -1,17 +1,8 @@
+import { API_BASE, buildAdminHeaders } from "./apiConfig";
 import type { CrmGalleryItem } from "./crmContentData";
 
-const API_BASE = (
-  import.meta.env.VITE_API_URL || "http://localhost:4000"
-).replace(/\/+$/, "");
-
-const ADMIN_KEY = (import.meta.env.VITE_CRM_ADMIN_KEY || "").trim();
-
 function authHeaders(extra?: Record<string, string>): Record<string, string> {
-  const headers: Record<string, string> = { ...(extra ?? {}) };
-  if (ADMIN_KEY) {
-    headers["x-admin-key"] = ADMIN_KEY;
-  }
-  return headers;
+  return buildAdminHeaders(extra);
 }
 
 export interface CloudinaryStatus {

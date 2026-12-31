@@ -25,6 +25,7 @@ import {
   type CrmRoleId,
   type CustomerSegment,
 } from "../../data/crmStore";
+import { API_BASE, buildAdminHeaders } from "../../data/apiConfig";
 import type { TourPackage } from "../../data/packagesData";
 import { StyledSelect } from "./StyledSelect";
 
@@ -69,11 +70,6 @@ const REPORT_TABS: {
   { id: "operations", label: "Sources & Pickups", icon: BarChart3 },
   { id: "ledger", label: "Full Booking Sheet", icon: Calendar },
 ];
-
-const API_BASE = (
-  import.meta.env.VITE_API_URL || "http://localhost:4000"
-).replace(/\/+$/, "");
-const ADMIN_KEY = (import.meta.env.VITE_CRM_ADMIN_KEY || "").trim();
 
 function formatInr(amount: number): string {
   return `₹${Math.round(amount).toLocaleString("en-IN")}`;
@@ -206,9 +202,9 @@ export function CrmReportsView({
     let cancelled = false;
     void (async () => {
       try {
-        const headers: Record<string, string> = {};
-        if (ADMIN_KEY) headers["x-admin-key"] = ADMIN_KEY;
-        const res = await fetch(`${API_BASE}/api/crm/overview`, { headers });
+        const res = await fetch(`${API_BASE}/api/crm/overview`, {
+          headers: buildAdminHeaders(),
+        });
         if (!res.ok) return;
         const data = (await res.json()) as {
           ok?: boolean;

@@ -18,18 +18,14 @@ import {
   X,
 } from "lucide-react";
 
-const API_BASE = (
-  import.meta.env.VITE_API_URL || "http://localhost:4000"
-).replace(/\/+$/, "");
-
-const ADMIN_KEY = (import.meta.env.VITE_CRM_ADMIN_KEY || "").trim();
+import {
+  ADMIN_KEY,
+  API_BASE,
+  buildAdminHeaders,
+} from "../../data/apiConfig";
 
 function authHeaders(): HeadersInit {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (ADMIN_KEY) headers["x-admin-key"] = ADMIN_KEY;
-  return headers;
+  return buildAdminHeaders(undefined, true);
 }
 
 interface AgentStatus {

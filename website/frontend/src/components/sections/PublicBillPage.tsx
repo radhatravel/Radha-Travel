@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { API_BASE } from "../../data/apiConfig";
 import { loadCrmBookings } from "../../data/crmStore";
 import { RADHA_BRAND } from "../../data/radhaTravelData";
 import {
@@ -6,10 +7,6 @@ import {
   type EBillCustomData,
   type EBillRecord,
 } from "../e-bill-module";
-
-const API_BASE = (
-  import.meta.env.VITE_API_URL || "http://localhost:4000"
-).replace(/\/+$/, "");
 
 const CUSTOM_INVOICES_KEY = "radha_crm_invoice_custom_v1";
 const STANDALONE_INVOICES_KEY = "radha_crm_standalone_invoices_v1";

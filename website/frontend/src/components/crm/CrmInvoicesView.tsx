@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Plus, Receipt, X } from "lucide-react";
+import { API_BASE, buildAdminHeaders } from "../../data/apiConfig";
 import type { CrmBooking } from "../../data/crmStore";
 import { RADHA_BRAND } from "../../data/radhaTravelData";
 import {
@@ -12,11 +13,6 @@ import {
   TwoStepBookingForm,
   type TwoStepBookingPayload,
 } from "./TwoStepBookingForm";
-
-const API_BASE = (
-  import.meta.env.VITE_API_URL || "http://localhost:4000"
-).replace(/\/+$/, "");
-const ADMIN_KEY = (import.meta.env.VITE_CRM_ADMIN_KEY || "").trim();
 
 const CUSTOM_INVOICES_KEY = "radha_crm_invoice_custom_v1";
 const STANDALONE_INVOICES_KEY = "radha_crm_standalone_invoices_v1";
@@ -41,11 +37,7 @@ function writeJson(key: string, value: unknown): void {
 }
 
 function authHeaders(): HeadersInit {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (ADMIN_KEY) headers["x-admin-key"] = ADMIN_KEY;
-  return headers;
+  return buildAdminHeaders(undefined, true);
 }
 
 function mapBookingStatusToPayment(booking: CrmBooking): "PENDING" | "ADVANCE" | "PAID" {
