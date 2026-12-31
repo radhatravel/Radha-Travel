@@ -20,6 +20,10 @@ services:
         value: "90"
       - key: AUDIT_LOG_TTL_DAYS
         value: "180"
+      - key: FRONTEND_URL
+        value: https://radha-travel.pages.dev
+      - key: BUSINESS_WEBSITE
+        value: https://radha-travel.pages.dev
       - key: CORS_ORIGIN
         value: https://radha-travel.pages.dev,https://radhatravel.in,https://www.radhatravel.in
       - key: PUBLIC_BACKEND_URL

@@ -30,15 +30,18 @@ app.use(
         callback(null, true);
         return;
       }
+      const normalizedOrigin = origin.replace(/\/+$/, "");
       const allowed =
         env.corsOrigins.includes("*") ||
-        env.corsOrigins.includes(origin) ||
-        origin.endsWith(".pages.dev") ||
-        origin.endsWith(".workers.dev") ||
-        origin === "https://radhatravel.in" ||
-        origin === "https://www.radhatravel.in" ||
-        origin.startsWith("http://localhost:") ||
-        origin.startsWith("http://127.0.0.1:");
+        env.corsOrigins.includes(normalizedOrigin) ||
+        normalizedOrigin === env.frontendUrl ||
+        normalizedOrigin === "https://radha-travel.pages.dev" ||
+        normalizedOrigin.endsWith(".pages.dev") ||
+        normalizedOrigin.endsWith(".workers.dev") ||
+        normalizedOrigin === "https://radhatravel.in" ||
+        normalizedOrigin === "https://www.radhatravel.in" ||
+        normalizedOrigin.startsWith("http://localhost:") ||
+        normalizedOrigin.startsWith("http://127.0.0.1:");
       callback(null, allowed);
     },
     credentials: true,

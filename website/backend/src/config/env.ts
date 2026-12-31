@@ -29,14 +29,27 @@ function parseCloudinaryUrl(raw: string | undefined) {
 }
 
 const parsedCloudinary = parseCloudinaryUrl(process.env.CLOUDINARY_URL);
+const resolvedFrontendUrl = (
+  process.env.FRONTEND_URL ||
+  process.env.BUSINESS_WEBSITE ||
+  "https://radha-travel.pages.dev"
+)
+  .trim()
+  .replace(/\/+$/, "");
 
 export const env = {
   port: parsePositiveInt(process.env.PORT, 4000),
   nodeEnv: process.env.NODE_ENV || "development",
   isProd: process.env.NODE_ENV === "production",
-  corsOrigins: parseCsvList(
-    process.env.CORS_ORIGIN ||
-      "http://localhost:5173,http://localhost:4173,https://radha-travel.pages.dev"
+  frontendUrl: resolvedFrontendUrl,
+  corsOrigins: Array.from(
+    new Set([
+      ...parseCsvList(
+        process.env.CORS_ORIGIN ||
+          "http://localhost:5173,http://localhost:4173,https://radha-travel.pages.dev"
+      ).map((u) => u.replace(/\/+$/, "")),
+      resolvedFrontendUrl,
+    ])
   ),
 
   // MongoDB Atlas M0 (512 MB Free Forever)
@@ -105,7 +118,7 @@ export const env = {
   businessName: process.env.BUSINESS_NAME || "Radha Travels",
   businessPhone: process.env.BUSINESS_PHONE || "+91 98765 43210",
   businessWebsite:
-    process.env.BUSINESS_WEBSITE || "https://radha-travel.pages.dev",
+    (process.env.BUSINESS_WEBSITE || resolvedFrontendUrl).replace(/\/+$/, ""),
   businessGstin: (process.env.BUSINESS_GSTIN || "").trim(),
 
   // Anti-ban & dedup windows
