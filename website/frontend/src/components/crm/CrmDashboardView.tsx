@@ -60,32 +60,32 @@ export function CrmDashboardView({
 
   const kpis = [
     {
-      label: "Website Packages",
+      label: "Packages",
       value: `${publishedPkgCount} / ${packages.length}`,
       sub: "Live tours published",
       icon: MapPin,
       tab: "packages" as CrmModule,
     },
     {
-      label: "Booking Pipeline",
+      label: "Bookings",
       value: `${activeBookings.length}`,
       sub: `₹${totalAdvance.toLocaleString("en-IN")} advance collected`,
       icon: CalendarCheck,
       tab: "bookings" as CrmModule,
     },
     {
-      label: "Tracked Customers",
+      label: "Customers",
       value: `${customers.length}`,
-      sub: `₹${totalRevenue.toLocaleString("en-IN")} pipeline value`,
+      sub: `₹${totalRevenue.toLocaleString("en-IN")} total fare`,
       icon: Users,
       tab: "customers" as CrmModule,
     },
     {
-      label: "Public Reviews",
+      label: "Reviews",
       value: `${reviews.length} · ${avgRating}/5`,
       sub: canViewAudit
-        ? `${auditLogs.length} audit events logged`
-        : "Verified customer feedback",
+        ? `${auditLogs.length} audit logs`
+        : "Customer feedback",
       icon: MessageSquareText,
       tab: "reviews" as CrmModule,
     },
