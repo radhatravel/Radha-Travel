@@ -4,14 +4,12 @@ services:
     env: node
     plan: free
     rootDir: whatsapp-agent
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm run start
     healthCheckPath: /ping
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 4100
       - key: WA_ENGINE
         value: baileys
       - key: MONGODB_URI
@@ -19,7 +17,7 @@ services:
       - key: MONGODB_DB_NAME
         value: radha_travels
       - key: WA_SESSION_ID
-        value: radha_primary
+        value: radha-travels-bot
       - key: SESSION_DIR
         value: ./auth_info
       - key: INTERNAL_API_KEY

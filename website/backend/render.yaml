@@ -4,21 +4,25 @@ services:
     env: node
     plan: free
     rootDir: website/backend
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm run start
     healthCheckPath: /ping
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 4000
       - key: MONGODB_URI
         sync: false
       - key: MONGODB_DB_NAME
         value: radha_travels
       - key: REDIS_URL
         sync: false
+      - key: NOTIFICATIONS_TTL_DAYS
+        value: "90"
+      - key: AUDIT_LOG_TTL_DAYS
+        value: "180"
       - key: CORS_ORIGIN
+        sync: false
+      - key: PUBLIC_BACKEND_URL
         sync: false
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
@@ -26,12 +30,22 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      - key: CLOUDINARY_FOLDER
+        value: radha-travels
       - key: CALL_WEBHOOK_SECRET
         generateValue: true
       - key: INTERNAL_API_KEY
         sync: false
       - key: WHATSAPP_AGENT_URL
         sync: false
+      - key: OPENWA_URL
+        sync: false
+      - key: OPENWA_API_KEY
+        sync: false
+      - key: OPENWA_DEFAULT_SESSION
+        value: radha-travels-bot
+      - key: OPENWA_WEBHOOK_SECRET
+        generateValue: true
       - key: OWNER_ALERT_PHONE
         sync: false
       - key: PREDEFINED_CALL_NUMBERS
