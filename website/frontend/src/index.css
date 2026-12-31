@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+:root {
+  --canvas-bg: #fbf7ee;
+  --canvas-linen: #f4ead6;
+  --foreground: #161b22;
+  --muted: #5a6270;
+  --skeleton-surface: #efe5d2;
+  --skeleton-surface-hover: #e6d9c0;
+  --skeleton-accent: #c58800;
+  --skeleton-accent-hover: #a67200;
+  --brand-teal: #234d8c;
+  --brand-teal-hover: #1b3d70;
+  --brand-yellow: #f5b700;
+  --skeleton-border: #e1d4bc;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body {
+  background-color: var(--canvas-bg);
+  background-image: linear-gradient(
+    135deg,
+    #fdfaf3 0%,
+    #f9f3e5 50%,
+    #f3e6ce 100%
+  );
+  background-attachment: fixed;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.font-sans {
+  font-family: var(--font-sans);
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Remove native browser up/down spinner arrows on numeric inputs */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+@keyframes heroSlotFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-hero-slot-in {
+  animation: heroSlotFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: radha-travels-whatsapp-agent
+    env: node
+    plan: free
+    rootDir: whatsapp-agent
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    healthCheckPath: /ping
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4100
+      - key: WA_ENGINE
+        value: baileys
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: radha_travels
+      - key: WA_SESSION_ID
+        value: radha_primary
+      - key: SESSION_DIR
+        value: ./auth_info
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: MIN_SEND_DELAY_MS
+        value: 4000
+      - key: MAX_SEND_DELAY_MS
+        value: 10000
+      - key: RECIPIENT_COOLDOWN_MS
+        value: 1800000
+      - key: MAX_PER_HOUR
+        value: 40
+      - key: MAX_PER_DAY
+        value: 200
