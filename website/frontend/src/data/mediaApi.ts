@@ -41,9 +41,21 @@ function mapMediaAssetToGalleryItem(asset: MediaAssetDto): CrmGalleryItem {
   };
 }
 
+function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 8000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { ...init, signal: controller.signal }).finally(() => {
+    window.clearTimeout(timer);
+  });
+}
+
 export async function fetchCloudinaryStatus(): Promise<CloudinaryStatus | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/media/status`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/media/status`, {
       headers: authHeaders(),
     });
     if (!res.ok) return null;
@@ -72,7 +84,9 @@ export async function fetchCloudinaryStatus(): Promise<CloudinaryStatus | null> 
 
 export async function fetchCloudGalleryItems(): Promise<CrmGalleryItem[] | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/media?category=gallery&limit=100`);
+    const res = await fetchWithTimeout(
+      `${API_BASE}/api/media?category=gallery&limit=100`
+    );
     if (!res.ok) return null;
     const data = (await res.json()) as {
       ok?: boolean;
