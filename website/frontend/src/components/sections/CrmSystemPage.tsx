@@ -6,6 +6,7 @@ import {
   Bus,
   CalendarCheck,
   ChevronRight,
+  Download,
   Eye,
   EyeOff,
   FileText,
@@ -74,6 +75,7 @@ import {
   fetchCloudGalleryItems,
   mergeGalleryWithCloud,
 } from "../../data/mediaApi";
+import { usePwaInstall } from "../../data/pwaInstall";
 import { PACKAGES_STORE_EVENT, type TourPackage } from "../../data/packagesData";
 import { RADHA_BRAND } from "../../data/radhaTravelData";
 import {
@@ -246,6 +248,16 @@ export function CrmSystemPage({
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [profileSettingsOpen, setProfileSettingsOpen] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
+  const { isInstalled, isIos, promptInstall } = usePwaInstall();
+
+  const handleInstallClick = async () => {
+    setProfileMenuOpen(false);
+    const outcome = await promptInstall();
+    if (outcome === "manual") {
+      setInstallGuideOpen(true);
+    }
+  };
   const mobileProfileMenuRef = useRef<HTMLDivElement>(null);
   const desktopProfileMenuRef = useRef<HTMLDivElement>(null);
 
@@ -584,6 +596,66 @@ export function CrmSystemPage({
     return null;
   };
 
+  const installGuideModal = installGuideOpen ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Install Radha Travel Admin App"
+      onClick={() => setInstallGuideOpen(false)}
+      className="fixed inset-0 z-50 bg-[#06214c]/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl flex flex-col gap-3.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="h-8 w-8 rounded-xl bg-[#06214c] text-[#f5b700] flex items-center justify-center shrink-0">
+              <Download className="h-4 w-4" />
+            </span>
+            <h3 className="font-display text-sm font-bold text-[#06214c]">
+              Install Admin App
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => setInstallGuideOpen(false)}
+            aria-label="Close install instructions"
+            className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-[#06214c] flex items-center justify-center cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <p className="text-xs text-slate-600 leading-relaxed">
+          {isIos
+            ? "On iPhone / iPad Safari: tap the Share button at the bottom bar, then choose “Add to Home Screen”."
+            : "To install as a standalone app on this device:"}
+        </p>
+
+        {!isIos && (
+          <ul className="space-y-1.5 rounded-xl bg-[#f4f7fb] border border-slate-200/80 p-3 text-xs text-slate-700">
+            <li>
+              <strong>Android Chrome:</strong> Tap menu (<strong>⋮</strong>) →{" "}
+              <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+            </li>
+            <li>
+              <strong>Desktop Chrome / Edge:</strong> Click the install icon in the right side of the address bar.
+            </li>
+          </ul>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setInstallGuideOpen(false)}
+          className="h-9.5 w-full rounded-xl bg-[#06214c] hover:bg-[#041633] text-white text-xs font-semibold cursor-pointer"
+        >
+          Got it
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   // Full-Screen Traditional Admin Login Screen
   if (!unlocked) {
     return (
@@ -685,15 +757,29 @@ export function CrmSystemPage({
             </button>
           </form>
 
-          <button
-            type="button"
-            onClick={onBack}
-            className="self-center inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#06214c] cursor-pointer"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Return to Public Website
-          </button>
+          <div className="flex flex-col items-center gap-2">
+            {!isInstalled && (
+              <button
+                type="button"
+                onClick={() => void handleInstallClick()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#06214c]/20 bg-[#f4f7fb] hover:bg-[#e8eff9] px-4 py-1.5 text-xs font-semibold text-[#06214c] cursor-pointer transition-colors"
+              >
+                <Download className="h-3.5 w-3.5 text-[#c58800]" />
+                <span>Install Admin App</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onBack}
+              className="self-center inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#06214c] cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Return to Public Website
+            </button>
+          </div>
         </div>
+        {installGuideModal}
       </div>
     );
   }
@@ -870,6 +956,18 @@ export function CrmSystemPage({
       )}
 
       <div className="px-1.5 pt-1.5 flex flex-col gap-0.5">
+        {!isInstalled && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => void handleInstallClick()}
+            className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#06214c] hover:bg-[#f4f7fb] inline-flex items-center gap-2 cursor-pointer transition-colors"
+          >
+            <Download className="h-3.5 w-3.5 text-[#c58800] shrink-0" />
+            <span>Install App</span>
+          </button>
+        )}
+
         <button
           type="button"
           role="menuitem"
@@ -951,7 +1049,20 @@ export function CrmSystemPage({
                   </p>
                 </div>
 
-                <div className="flex items-center shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {!isInstalled && (
+                    <button
+                      type="button"
+                      onClick={() => void handleInstallClick()}
+                      aria-label="Install Admin App"
+                      title="Install Admin App"
+                      className="h-8 px-2.5 rounded-full bg-[#06214c] hover:bg-[#041633] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                    >
+                      <Download className="h-3 w-3 text-[#f5b700] shrink-0" />
+                      <span>Install</span>
+                    </button>
+                  )}
+
                   <div className="relative" ref={mobileProfileMenuRef}>
                     <button
                       type="button"
@@ -995,6 +1106,17 @@ export function CrmSystemPage({
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
+              {!isInstalled && (
+                <button
+                  type="button"
+                  onClick={() => void handleInstallClick()}
+                  className="h-9.5 px-3.5 rounded-full bg-[#06214c] hover:bg-[#041633] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#f5b700] shrink-0" />
+                  <span>Install App</span>
+                </button>
+              )}
+
               {/* Active Staff / Role Switcher — Strictly Super Admin Only */}
               {isSuperAdmin ? (
                 <div className="w-60">
@@ -1588,6 +1710,8 @@ export function CrmSystemPage({
         onClose={() => setProfileSettingsOpen(false)}
         onSaveProfile={handleSaveProfileSettings}
       />
+
+      {installGuideModal}
     </div>
   );
 }
