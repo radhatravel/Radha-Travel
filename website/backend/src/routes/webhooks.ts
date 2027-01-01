@@ -71,40 +71,44 @@ webhooksRouter.post("/whatsapp", async (req: Request, res) => {
   );
   const data = body.data && typeof body.data === "object" ? body.data : {};
 
-  if (event === "message.received" || event === "message.sent") {
-    const isInbound = event === "message.received";
-    const peerRaw = isInbound
-      ? data.from ?? data.sender ?? data.chatId ?? data.author
-      : data.to ?? data.chatId ?? data.recipient;
-    const peerPhone = extractPhoneDigits(peerRaw) || "unknown";
-    const msgBody = String(
-      data.body ?? data.text ?? data.caption ?? `[${String(data.type || "message")}]`
-    ).slice(0, 1500);
-    const messageId =
-      typeof data.messageId === "string"
-        ? data.messageId
-        : typeof data.id === "string"
-          ? data.id
-          : body.deliveryId ?? null;
+  if (event === "message.received") {
+    res.status(200).json({
+      ok: true,
+      event,
+      ignored: "inbound_messages_not_tracked",
+    });
+    return;
+  }
 
-    if (!isInbound && peerPhone !== "unknown") {
-      await dataStore.markLatestQueuedMessageSent(peerPhone);
+  if (event === "message.sent") {
+    const peerRaw = data.to ?? data.chatId ?? data.recipient;
+    if (
+      typeof peerRaw === "string" &&
+      /@(g\.us|newsletter|broadcast)$/i.test(peerRaw)
+    ) {
+      res.status(200).json({
+        ok: true,
+        event,
+        ignored: "non_customer_chat",
+      });
+      return;
     }
 
-    const log = await dataStore.createMessageLog({
-      customerId: null,
-      callLogId: null,
-      toPhone: peerPhone,
-      direction: isInbound ? "INBOUND" : "OUTBOUND",
-      category: isInbound ? "WEBHOOK_RECEIVED" : "WEBHOOK_SENT",
-      body: msgBody,
-      status: "SENT",
-      agentQueueId: messageId,
-      errorMessage: null,
-    });
-    notificationBus.publish("message", log);
+    const peerPhone = extractPhoneDigits(peerRaw);
+    const updated =
+      peerPhone && peerPhone !== "unknown"
+        ? await dataStore.markLatestQueuedMessageSent(peerPhone)
+        : null;
 
-    res.status(200).json({ ok: true, event, loggedId: log.id });
+    if (updated) {
+      notificationBus.publish("message", updated);
+    }
+
+    res.status(200).json({
+      ok: true,
+      event,
+      matchedDispatchId: updated?.id ?? null,
+    });
     return;
   }
 

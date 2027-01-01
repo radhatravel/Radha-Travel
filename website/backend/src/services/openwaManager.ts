@@ -19,7 +19,6 @@ interface OpenwaWebhookDto {
 }
 
 const DEFAULT_WEBHOOK_EVENTS = [
-  "message.received",
   "message.sent",
   "session.status",
 ];

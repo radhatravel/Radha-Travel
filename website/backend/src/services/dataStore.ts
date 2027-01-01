@@ -995,15 +995,17 @@ class DataStore {
     );
   }
 
-  async markLatestQueuedMessageSent(toPhone: string): Promise<void> {
+  async markLatestQueuedMessageSent(
+    toPhone: string
+  ): Promise<MessageLogRecord | null> {
     const cutoff = new Date(Date.now() - 15 * 60_000);
     if (isMongoConnected()) {
-      await MessageLogModel.findOneAndUpdate(
+      const doc = await MessageLogModel.findOneAndUpdate(
         { con: toPhone, dir: "OUTBOUND", sta: "QUEUED", crt: { $gte: cutoff } },
         { $set: { sta: "SENT" } },
-        { sort: { crt: -1 } }
-      );
-      return;
+        { sort: { crt: -1 }, new: true }
+      ).lean<Record<string, unknown> | null>();
+      return doc ? mapMessageFromDoc(doc) : null;
     }
 
     const match = this.local.messageLogs.find(
@@ -1016,7 +1018,9 @@ class DataStore {
       match.status = "SENT";
       match.updatedAt = new Date().toISOString();
       this.schedulePersist();
+      return match;
     }
+    return null;
   }
 
   async createMessageLog(params: {
@@ -1097,14 +1101,19 @@ class DataStore {
   }
 
   async listMessageLogs(limit = 100): Promise<MessageLogRecord[]> {
+    const excludedCategories = ["WEBHOOK_RECEIVED", "WEBHOOK_SENT"];
     if (isMongoConnected()) {
-      const docs = await MessageLogModel.find({})
+      const docs = await MessageLogModel.find({
+        cat: { $nin: excludedCategories },
+      })
         .sort({ crt: -1 })
         .limit(limit)
         .lean<Record<string, unknown>[]>();
       return docs.map(mapMessageFromDoc);
     }
-    return this.local.messageLogs.slice(0, limit);
+    return this.local.messageLogs
+      .filter((m) => !excludedCategories.includes(m.category))
+      .slice(0, limit);
   }
 
   async createNotification(params: {
