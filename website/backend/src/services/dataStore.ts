@@ -504,6 +504,31 @@ class DataStore {
 
   constructor() {
     this.local = this.loadLocal();
+    this.pruneExpiredLocalLogs();
+  }
+
+  private pruneExpiredLocalLogs(): void {
+    const now = Date.now();
+    const callCutoff = now - Math.max(1, env.callLogTtlDays) * 86_400_000;
+    const msgCutoff = now - Math.max(1, env.messageLogTtlDays) * 86_400_000;
+    const notifCutoff =
+      now - Math.max(1, env.notificationsTtlDays) * 86_400_000;
+
+    const isFresh = (iso: string | undefined, cutoff: number) => {
+      if (!iso) return true;
+      const ms = Date.parse(iso);
+      return Number.isNaN(ms) || ms >= cutoff;
+    };
+
+    this.local.callLogs = this.local.callLogs.filter((c) =>
+      isFresh(c.occurredAt || c.createdAt, callCutoff)
+    );
+    this.local.messageLogs = this.local.messageLogs.filter((m) =>
+      isFresh(m.createdAt, msgCutoff)
+    );
+    this.local.notifications = this.local.notifications.filter((n) =>
+      isFresh(n.createdAt, notifCutoff)
+    );
   }
 
   private loadLocal(): LocalSnapshot {
@@ -544,6 +569,7 @@ class DataStore {
     if (this.persistTimer) return;
     this.persistTimer = setTimeout(() => {
       this.persistTimer = null;
+      this.pruneExpiredLocalLogs();
       try {
         fs.mkdirSync(DATA_DIR, { recursive: true });
         fs.writeFileSync(

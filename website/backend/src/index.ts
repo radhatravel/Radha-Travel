@@ -3,6 +3,7 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env";
 import { connectMongo, disconnectMongo, isMongoConnected } from "./db/mongo";
+import { ensureRollingTtlIndexes } from "./db/models";
 import { connectRedis, disconnectRedis, isRedisConnected } from "./db/redis";
 import { callsRouter } from "./routes/calls";
 import { crmRouter } from "./routes/crm";
@@ -134,6 +135,9 @@ process.on("uncaughtException", (err) => {
 
 async function bootstrap() {
   await Promise.all([connectMongo(), connectRedis()]);
+  if (isMongoConnected()) {
+    await ensureRollingTtlIndexes();
+  }
   const server = app.listen(env.port, () => {
     console.log(
       `[backend] Radha Travels API listening on http://localhost:${env.port}`

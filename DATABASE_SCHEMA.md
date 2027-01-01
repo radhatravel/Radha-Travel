@@ -16,8 +16,8 @@
 4. **Integer Paise for Money & Zero Binary Blobs**
    - Store all currency values in integer paise (`subt`, `cgst`, `sgst`, `igst`, `gtot`, `paid`, `uprc`, `ltot`)—never floats.
    - Never store images, PDFs, or base64 files in MongoDB; store Cloudinary URLs in `med` and generate printable E-Bills on `/bill/:tok`.
-5. **TTL Auto-Pruning for High-Churn Logs**
-   `ntf` (90 days via `NOTIFICATIONS_TTL_DAYS`) and `aud` (180 days via `AUDIT_LOG_TTL_DAYS`) expire automatically via MongoDB TTL indexes.
+5. **Rolling Per-Document TTL Auto-Pruning for High-Churn Logs**
+   `cal` (30 days via `CALL_LOG_TTL_DAYS` on `occ`), `msg` (30 days via `MESSAGE_LOG_TTL_DAYS` on `crt`), `ntf` (30 days via `NOTIFICATIONS_TTL_DAYS` on `crt`), and `aud` (30 days via `AUDIT_LOG_TTL_DAYS` on `crt`) expire independently per document after their own 30-day window via MongoDB TTL indexes—never wiped on a fixed calendar date. Customers (`cus`), Leads (`led`), Invoices (`inv`), Packages (`pac`), Media (`med`), and WhatsApp Session (`was`) remain permanent.
 
 ---
 
@@ -92,12 +92,12 @@ Source of truth: [models.ts](file:///c:/Users/ASUS/OneDrive/Pictures/%E3%83%89%E
 | **`pac`** | Tour packages catalog (seeded from [packagesData.ts](file:///c:/Users/ASUS/OneDrive/Pictures/%E3%83%89%E3%82%AD%E3%83%A5%E3%83%A1%E3%83%B3%E3%83%88/Desktop/Radha%20Travels/website/frontend/src/data/packagesData.ts)) | Normalized category (`pilgrim`, `konkan`, etc.) | `{shk:1, slg:1}` (unique), `{pid:1}` (unique), `{cat:1, pblg:1}`, `{from:1, toci:1}` |
 | **`cus`** | Unique customer profiles keyed by normalized phone | First 6 digits of phone (`phoneShardKey`) | `{con:1}` (unique), `{shk:1, con:1}`, `{lcal:-1}`, `{eml:1}` (sparse) |
 | **`led`** | Sales & missed-call leads linked to `cus` | `YYYYMM` (`monthShardKey`) | `{shk:1, cid:1, crt:-1}`, `{sta:1, prio:1, crt:-1}` |
-| **`cal`** | Inbound call logs (MacroDroid / telephony) | `YYYYMM` of `occ` | `{shk:1, occ:-1}`, `{con:1, occ:-1}`, `{sta:1, ncb:1, cbd:1, occ:-1}` |
-| **`msg`** | WhatsApp outbound queue & OpenWA webhook send/receive history | `YYYYMM` of `crt` | `{shk:1, crt:-1}`, `{con:1, cat:1, crt:-1}`, `{dir:1, crt:-1}` |
-| **`ntf`** | Live admin dashboard notifications (TTL 90d) | `YYYYMM` of `crt` | `{shk:1, crt:-1}`, `{red:1, crt:-1}`, `{crt:1}` (TTL) |
+| **`cal`** | Inbound call logs (MacroDroid / telephony, rolling TTL 30d) | `YYYYMM` of `occ` | `{shk:1, occ:-1}`, `{con:1, occ:-1}`, `{sta:1, ncb:1, cbd:1, occ:-1}`, `{occ:1}` (TTL) |
+| **`msg`** | WhatsApp outbound dispatch logs (rolling TTL 30d) | `YYYYMM` of `crt` | `{shk:1, crt:-1}`, `{con:1, cat:1, crt:-1}`, `{dir:1, crt:-1}`, `{crt:1}` (TTL) |
+| **`ntf`** | Live admin dashboard notifications (rolling TTL 30d) | `YYYYMM` of `crt` | `{shk:1, crt:-1}`, `{red:1, crt:-1}`, `{crt:1}` (TTL) |
 | **`med`** | Cloudinary media metadata (URLs only) | Normalized asset `cat` | `{pid:1}` (unique), `{shk:1, crt:-1}` |
 | **`inv`** | Zero-storage E-Bills (integer paise) | `YYYYMM` of `crt` | `{invn:1}` (unique), `{tok:1}` (unique), `{shk:1, crt:-1}`, `{con:1, crt:-1}` |
-| **`aud`** | System & CRM audit logs (TTL 180d) | `modl` | `{shk:1, crt:-1}`, `{crt:1}` (TTL) |
+| **`aud`** | System & CRM audit logs (rolling TTL 30d) | `modl` | `{shk:1, crt:-1}`, `{crt:1}` (TTL) |
 | **`was`** | Persistent OpenWA session + API key + webhook config (`radha-travels-bot`) | `"wa-bot"` | `{snam:1}` (unique), `{shk:1, upd:-1}` |
 
 ---

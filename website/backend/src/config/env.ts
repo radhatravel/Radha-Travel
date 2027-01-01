@@ -55,8 +55,14 @@ export const env = {
   // MongoDB Atlas M0 (512 MB Free Forever)
   mongodbUri: (process.env.MONGODB_URI || "").trim(),
   mongodbDbName: (process.env.MONGODB_DB_NAME || "radha_travels").trim(),
-  notificationsTtlDays: parsePositiveInt(process.env.NOTIFICATIONS_TTL_DAYS, 90),
-  auditLogTtlDays: parsePositiveInt(process.env.AUDIT_LOG_TTL_DAYS, 180),
+  // Independent per-document rolling TTL retention in days (not calendar-month wipes)
+  callLogTtlDays: parsePositiveInt(
+    process.env.CALL_LOG_TTL_DAYS || process.env.CALL_RAW_PAYLOAD_TTL_DAYS,
+    30
+  ),
+  messageLogTtlDays: parsePositiveInt(process.env.MESSAGE_LOG_TTL_DAYS, 30),
+  notificationsTtlDays: parsePositiveInt(process.env.NOTIFICATIONS_TTL_DAYS, 30),
+  auditLogTtlDays: parsePositiveInt(process.env.AUDIT_LOG_TTL_DAYS, 30),
 
   // Upstash / Managed Redis Cache & Cooldowns
   redisUrl: (process.env.REDIS_URL || "").trim(),

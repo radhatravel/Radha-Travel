@@ -19,7 +19,8 @@ import { env } from "../config/env";
  *      igst, gtot, paid, actr, actn, modl, snam, akey, ourl, whid, wurl, wevt,
  *      wsec, pnam, auto, lcon
  * 2. Shard-Ready Keys (`shk`) + Shard-Aligned Compound Indexes on every collection.
- * 3. TTL Auto-Cleanup Indexes on high-volume logs (`ntf`, `aud`) + integer paise money math.
+ * 3. Independent per-document rolling 30d TTL Auto-Cleanup Indexes on high-volume
+ *    logs (`cal`, `msg`, `ntf`, `aud`) + integer paise money math.
  * 4. ZERO binary images/PDFs in MongoDB.
  */
 
@@ -164,6 +165,10 @@ const callLogSchema = new Schema(
 callLogSchema.index({ shk: 1, occ: -1 });
 callLogSchema.index({ con: 1, occ: -1 });
 callLogSchema.index({ sta: 1, ncb: 1, cbd: 1, occ: -1 });
+callLogSchema.index(
+  { occ: 1 },
+  { expireAfterSeconds: Math.max(1, env.callLogTtlDays) * 86400 }
+);
 
 // 5. MessageLogs (`msg`) — Shard key: { shk: 1, crt: -1 } (YYYYMM bucket)
 const messageLogSchema = new Schema(
@@ -200,6 +205,10 @@ const messageLogSchema = new Schema(
 messageLogSchema.index({ shk: 1, crt: -1 });
 messageLogSchema.index({ con: 1, cat: 1, crt: -1 });
 messageLogSchema.index({ dir: 1, crt: -1 });
+messageLogSchema.index(
+  { crt: 1 },
+  { expireAfterSeconds: Math.max(1, env.messageLogTtlDays) * 86400 }
+);
 
 // 6. Notifications (`ntf`) — Shard key: { shk: 1, crt: -1 }, TTL expiry
 const notificationSchema = new Schema(
@@ -359,3 +368,80 @@ export const AuditLogModel =
 export const WhatsappBotSessionModel =
   mongoose.models.WhatsappBotSession ||
   mongoose.model("WhatsappBotSession", whatsappBotSessionSchema);
+
+/**
+ * Ensures rolling per-document TTL indexes (`cal`, `msg`, `ntf`, `aud`) exist
+ * and updates existing Atlas TTL intervals in-place via `collMod` without
+ * throwing `IndexOptionsConflict`.
+ */
+export async function ensureRollingTtlIndexes(): Promise<void> {
+  const db = mongoose.connection.db;
+  if (!db) return;
+
+  const ttlSpecs: Array<{
+    collection: string;
+    field: string;
+    expireAfterSeconds: number;
+  }> = [
+    {
+      collection: "cal",
+      field: "occ",
+      expireAfterSeconds: Math.max(1, env.callLogTtlDays) * 86400,
+    },
+    {
+      collection: "msg",
+      field: "crt",
+      expireAfterSeconds: Math.max(1, env.messageLogTtlDays) * 86400,
+    },
+    {
+      collection: "ntf",
+      field: "crt",
+      expireAfterSeconds: Math.max(1, env.notificationsTtlDays) * 86400,
+    },
+    {
+      collection: "aud",
+      field: "crt",
+      expireAfterSeconds: Math.max(1, env.auditLogTtlDays) * 86400,
+    },
+  ];
+
+  for (const spec of ttlSpecs) {
+    try {
+      const colExists = await db
+        .listCollections({ name: spec.collection })
+        .hasNext();
+      if (!colExists) {
+        await db.createCollection(spec.collection);
+      }
+
+      const col = db.collection(spec.collection);
+      const indexes = await col.indexes();
+      const existing = indexes.find((idx) => {
+        const keys = idx.key ? Object.keys(idx.key) : [];
+        return keys.length === 1 && keys[0] === spec.field;
+      });
+
+      if (existing) {
+        if (existing.expireAfterSeconds !== spec.expireAfterSeconds) {
+          await db.command({
+            collMod: spec.collection,
+            index: {
+              keyPattern: { [spec.field]: 1 },
+              expireAfterSeconds: spec.expireAfterSeconds,
+            },
+          });
+        }
+      } else {
+        await col.createIndex(
+          { [spec.field]: 1 },
+          { expireAfterSeconds: spec.expireAfterSeconds }
+        );
+      }
+    } catch (err) {
+      console.warn(
+        `[mongo] Failed to sync TTL index on "${spec.collection}.${spec.field}":`,
+        err
+      );
+    }
+  }
+}
