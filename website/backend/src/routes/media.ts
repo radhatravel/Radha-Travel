@@ -192,10 +192,7 @@ mediaRouter.get("/", async (req, res) => {
       : 100;
   const cacheKey = `med:list:${category || "all"}:${limit}`;
 
-  res.setHeader(
-    "Cache-Control",
-    "public, max-age=60, stale-while-revalidate=300"
-  );
+  res.setHeader("Cache-Control", "no-store, max-age=0");
   const cached = await cacheGetJson<MediaAssetRecord[]>(cacheKey);
   if (cached) {
     res.json({ ok: true, cached: true, items: cached });
@@ -207,12 +204,11 @@ mediaRouter.get("/", async (req, res) => {
   res.json({ ok: true, cached: false, items });
 });
 
-async function handleDeleteMedia(idOrPublicId: string) {
-  const deleted = await dataStore.deleteMediaAsset(idOrPublicId);
-  if (deleted) {
-    await cacheInvalidatePrefix("med:");
-  }
-  const publicId = deleted?.publicId || idOrPublicId;
+async function handleDeleteMedia(idOrPublicId: string, fallbackPublicId?: string) {
+  const deleted = await dataStore.deleteMediaAsset(idOrPublicId, fallbackPublicId);
+  await cacheInvalidatePrefix("med:");
+
+  const publicId = deleted?.publicId || fallbackPublicId || idOrPublicId;
   let cloudinaryDeleted = false;
 
   if (ensureCloudinaryConfigured() && publicId) {
@@ -232,19 +228,26 @@ async function handleDeleteMedia(idOrPublicId: string) {
 
 mediaRouter.delete("/", requireCrmAdminIfConfigured, async (req, res) => {
   const rawId =
-    (typeof req.body?.id === "string" && req.body.id) ||
-    (typeof req.body?.publicId === "string" && req.body.publicId) ||
     (typeof req.query.id === "string" && req.query.id) ||
+    (typeof req.body?.id === "string" && req.body.id) ||
     (typeof req.query.publicId === "string" && req.query.publicId) ||
+    (typeof req.body?.publicId === "string" && req.body.publicId) ||
+    "";
+  const rawPublicId =
+    (typeof req.query.publicId === "string" && req.query.publicId) ||
+    (typeof req.body?.publicId === "string" && req.body.publicId) ||
     "";
 
-  if (!rawId.trim()) {
+  if (!rawId.trim() && !rawPublicId.trim()) {
     res.status(400).json({ ok: false, error: "Media id or publicId required" });
     return;
   }
 
-  const { deleted, cloudinaryDeleted } = await handleDeleteMedia(rawId.trim());
-  if (!deleted) {
+  const { deleted, cloudinaryDeleted } = await handleDeleteMedia(
+    (rawId || rawPublicId).trim(),
+    rawPublicId.trim() || undefined
+  );
+  if (!deleted && !cloudinaryDeleted) {
     res.status(404).json({ ok: false, error: "Media asset not found" });
     return;
   }

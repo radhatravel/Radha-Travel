@@ -1384,26 +1384,41 @@ export function CrmGalleryView({
         onConfirm={async () => {
           if (!pendingDeletePhoto || deleting) return;
           setDeleting(true);
+          setUploadError(null);
           try {
-            if (
-              pendingDeletePhoto.storage === "cloudinary" ||
-              pendingDeletePhoto.publicId
-            ) {
-              await deleteGalleryPhotoFromCloudinary(
-                pendingDeletePhoto.publicId || pendingDeletePhoto.id
+            const target = pendingDeletePhoto;
+            const isCloudItem =
+              target.storage === "cloudinary" ||
+              Boolean(target.publicId) ||
+              /res\.cloudinary\.com/i.test(target.image || "");
+
+            if (isCloudItem) {
+              const res = await deleteGalleryPhotoFromCloudinary(
+                target.id || target.publicId || "",
+                target.publicId
               );
+              if (!res.ok) {
+                setUploadError(
+                  res.error || "Could not delete photo from server."
+                );
+                setPendingDeletePhoto(null);
+                return;
+              }
             }
-            const nextCloud = cloudItems.filter(
-              (c) =>
-                c.id !== pendingDeletePhoto.id &&
-                c.publicId !== pendingDeletePhoto.publicId
-            );
+
+            const matchesTarget = (entry: CrmGalleryItem) =>
+              entry.id === target.id ||
+              (Boolean(target.publicId) &&
+                entry.publicId === target.publicId) ||
+              (Boolean(target.image) && entry.image === target.image);
+
+            const nextCloud = cloudItems.filter((c) => !matchesTarget(c));
             setCloudItems(nextCloud);
             onUpdateGallery(
-              displayedGallery.filter((g) => g.id !== pendingDeletePhoto.id),
+              displayedGallery.filter((g) => !matchesTarget(g)),
               "GALLERY_PHOTO_REMOVED",
-              pendingDeletePhoto.title,
-              `Deleted photo "${pendingDeletePhoto.title}" from gallery.`
+              target.title,
+              `Deleted photo "${target.title}" from gallery.`
             );
             setPendingDeletePhoto(null);
           } finally {

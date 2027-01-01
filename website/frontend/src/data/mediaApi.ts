@@ -85,7 +85,8 @@ export async function fetchCloudinaryStatus(): Promise<CloudinaryStatus | null> 
 export async function fetchCloudGalleryItems(): Promise<CrmGalleryItem[] | null> {
   try {
     const res = await fetchWithTimeout(
-      `${API_BASE}/api/media?category=gallery&limit=100`
+      `${API_BASE}/api/media?category=gallery&limit=100&_t=${Date.now()}`,
+      { cache: "no-store" }
     );
     if (!res.ok) return null;
     const data = (await res.json()) as {
@@ -118,7 +119,12 @@ export function mergeGalleryWithCloud(
   }
 
   for (const item of localItems) {
-    if (item.storage === "cloudinary") continue;
+    if (
+      item.storage === "cloudinary" ||
+      /res\.cloudinary\.com/i.test(item.image || "")
+    ) {
+      continue;
+    }
     if (
       !item.image ||
       seenUrls.has(item.image) ||
@@ -223,16 +229,34 @@ export async function uploadGalleryPhotoToCloudinary(
 }
 
 export async function deleteGalleryPhotoFromCloudinary(
-  idOrPublicId: string
-): Promise<boolean> {
+  idOrPublicId: string,
+  publicId?: string
+): Promise<{ ok: boolean; error?: string }> {
   try {
-    const res = await fetch(`${API_BASE}/api/media`, {
+    const params = new URLSearchParams({ id: idOrPublicId });
+    if (publicId) {
+      params.set("publicId", publicId);
+    }
+    const res = await fetch(`${API_BASE}/api/media?${params.toString()}`, {
       method: "DELETE",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ id: idOrPublicId }),
+      body: JSON.stringify({ id: idOrPublicId, publicId }),
     });
-    return res.ok;
-  } catch {
-    return false;
+    if (res.ok || res.status === 404) {
+      return { ok: true };
+    }
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    return {
+      ok: false,
+      error: data.error || `Failed to delete photo (HTTP ${res.status}).`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Network error while deleting photo.",
+    };
   }
 }

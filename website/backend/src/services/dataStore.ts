@@ -1363,16 +1363,24 @@ class DataStore {
   }
 
   async deleteMediaAsset(
-    idOrPublicId: string
+    idOrPublicId: string,
+    fallbackPublicId?: string
   ): Promise<MediaAssetRecord | null> {
     const trimmed = idOrPublicId.trim();
-    if (!trimmed) return null;
+    const fallback = fallbackPublicId?.trim() || "";
+    const candidates = Array.from(new Set([trimmed, fallback].filter(Boolean)));
+    if (candidates.length === 0) return null;
 
     if (isMongoConnected()) {
-      const oid = maybeObjectId(trimmed);
-      const doc = await MediaAssetModel.findOneAndDelete(
-        oid ? { $or: [{ _id: oid }, { pid: trimmed }] } : { pid: trimmed }
-      ).lean<Record<string, unknown> | null>();
+      const orConditions: Record<string, unknown>[] = [];
+      for (const candidate of candidates) {
+        const oid = maybeObjectId(candidate);
+        if (oid) orConditions.push({ _id: oid });
+        orConditions.push({ pid: candidate });
+      }
+      const doc = await MediaAssetModel.findOneAndDelete({
+        $or: orConditions,
+      }).lean<Record<string, unknown> | null>();
       if (!doc) return null;
       return {
         id: toId(doc),
@@ -1390,7 +1398,7 @@ class DataStore {
     }
 
     const idx = this.local.mediaAssets.findIndex(
-      (m) => m.id === trimmed || m.publicId === trimmed
+      (m) => candidates.includes(m.id) || candidates.includes(m.publicId)
     );
     if (idx === -1) return null;
     const [removed] = this.local.mediaAssets.splice(idx, 1);
