@@ -476,10 +476,15 @@ export async function fetchGooglePlaceReviews(
 
 export function mergeGoogleAndLocalReviews(
   googleReviews: GoogleReviewItem[] | undefined,
-  localReviews: PublicReview[]
+  localReviews: PublicReview[],
+  excludeMock = false
 ): PublicReview[] {
+  const effectiveLocal = excludeMock
+    ? localReviews.filter((item) => !item.id.startsWith("mock-g-"))
+    : localReviews;
+
   if (!googleReviews || googleReviews.length === 0) {
-    return localReviews;
+    return effectiveLocal;
   }
   const seen = new Set<string>();
   const mappedGoogle: PublicReview[] = googleReviews.map((item) => {
@@ -494,11 +499,11 @@ export function mergeGoogleAndLocalReviews(
       comment: item.comment,
       timeAgo: item.relativeTime || "Google Maps",
       profileUrl: item.googleMapsUri || item.authorProfileUrl,
-      keywords: ["Google Maps", "Verified Yatri"],
-    } as PublicReview;
+      keywordsUsed: ["Google Maps", "Verified Yatri"],
+    };
   });
 
-  const filteredLocal = localReviews.filter((localItem) => {
+  const filteredLocal = effectiveLocal.filter((localItem) => {
     const key = `${localItem.authorName.toLowerCase()}::${localItem.comment.slice(0, 48).toLowerCase()}`;
     return !seen.has(key);
   });

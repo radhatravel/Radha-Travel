@@ -126,7 +126,8 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
 
   const displayedReviews = mergeGoogleAndLocalReviews(
     googlePlace?.reviews,
-    reviews
+    reviews,
+    Boolean(googlePlace?.ok)
   );
   const cardCount = displayedReviews.length;
   const totalReviews =
@@ -641,23 +642,24 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
           )}
         </AnimatePresence>
 
-        {/* Horizontal Scroll-Snap Google Review Cards (continuous seamless right-to-left loop) */}
-        <div
-          ref={trackRef}
-          onScroll={handleTrackScroll}
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          onTouchStart={() => setIsPaused(true)}
-          onTouchEnd={() => setIsPaused(false)}
-          className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {[
-            ...displayedReviews.map((review) => ({ review, key: review.id })),
-            ...cloneTail.map((review) => ({
-              review,
-              key: `${review.id}-loop-clone`,
-            })),
-          ].map(({ review, key }) => {
+        {/* Horizontal Scroll-Snap Google Review Cards OR Real Google Profile Showcase */}
+        {displayedReviews.length > 0 ? (
+          <div
+            ref={trackRef}
+            onScroll={handleTrackScroll}
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+            onTouchStart={() => setIsPaused(true)}
+            onTouchEnd={() => setIsPaused(false)}
+            className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {[
+              ...displayedReviews.map((review) => ({ review, key: review.id })),
+              ...cloneTail.map((review) => ({
+                review,
+                key: `${review.id}-loop-clone`,
+              })),
+            ].map(({ review, key }) => {
             const initial =
               review.authorName.trim().charAt(0).toUpperCase() || "R";
 
@@ -743,7 +745,54 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
               </article>
             );
           })}
-        </div>
+          </div>
+        ) : (
+          <div className="mx-auto w-full max-w-4xl rounded-[22px] border border-[#e2e8f0] bg-white p-6 sm:p-7 shadow-[0_8px_24px_rgba(15,23,42,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="flex flex-col gap-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="h-7 w-7 rounded-full border border-[#e2e8f0] bg-white flex items-center justify-center shrink-0">
+                  <GoogleBadgeIcon className="h-4 w-4" />
+                </span>
+                <h3 className="font-display text-base sm:text-lg font-bold text-[#0f172a]">
+                  {googlePlace?.displayName || "Radha Travel"} · Google Maps Verified
+                </h3>
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-bold text-[#06214c]">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  {avgLabel} ({totalReviews.toLocaleString("en-IN")} Reviews)
+                </span>
+              </div>
+              {googlePlace?.generativeSummary && (
+                <p className="text-xs sm:text-sm text-[#334155] leading-relaxed">
+                  {googlePlace.generativeSummary}
+                </p>
+              )}
+              <p className="text-[11px] sm:text-xs text-[#64748b] leading-relaxed">
+                Live rating, total review count, and Gemini review summary are synced directly from Google Maps. Tap below to read all{" "}
+                {totalReviews.toLocaleString("en-IN")} customer reviews on Google Maps.
+              </p>
+            </div>
+            <div className="flex flex-wrap sm:flex-col gap-2 shrink-0">
+              <a
+                href={googlePlace?.reviewsUri || GOOGLE_PROFILE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-10 rounded-full bg-[#06214c] hover:bg-[#041633] px-5 text-xs sm:text-sm font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <span>Read {totalReviews.toLocaleString("en-IN")} Google Reviews</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <a
+                href={googlePlace?.writeAReviewUri || googlePlace?.reviewsUri || GOOGLE_PROFILE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-9 rounded-full border border-[#cbd5e1] bg-[#f8fafc] hover:bg-[#f1f5f9] px-4 text-xs font-semibold text-[#0f172a] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <span>Write on Google</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          </div>
+        )}
 
         {/* Bottom Attribution Bar */}
         <div className="flex items-center justify-center gap-2 text-xs text-[#64748b]">
