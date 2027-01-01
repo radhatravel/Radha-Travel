@@ -999,14 +999,14 @@ export function CrmSystemPage({
   );
 
   return (
-    <div className="min-h-screen w-full bg-[#f4f7fb] flex text-slate-900">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#f4f7fb] flex text-slate-900">
       {/* Desktop Fixed Left Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+      <div className="flex-1 min-w-0 w-full flex flex-col min-h-screen">
         {/* Sticky App Top Header */}
         <header className="sticky top-0 z-30 w-full bg-transparent lg:bg-white/95 lg:backdrop-blur-md lg:border-b lg:border-slate-100">
           {/* Mobile & Tablet Stepped Floating Pill Navbar */}
@@ -1173,7 +1173,7 @@ export function CrmSystemPage({
         </header>
 
         {/* Workspace Canvas (padded at bottom on mobile for floating app dock) */}
-        <div className="flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8 lg:pb-8 max-w-[1440px] w-full mx-auto flex flex-col gap-4">
+        <div className="flex-1 min-w-0 p-3.5 pb-28 sm:p-6 sm:pb-28 lg:p-8 lg:pb-8 max-w-[1440px] w-full mx-auto flex flex-col gap-4">
           <p className="hidden sm:block text-xs text-slate-400 -mt-1">
             {currentMeta.subtitle}
           </p>
