@@ -3,15 +3,18 @@ import { motion } from "framer-motion";
 import {
   ArrowLeft,
   CheckCircle2,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
   PenLine,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldAlert,
   SlidersHorizontal,
+  Star,
   Tag,
   Trash2,
   X,
@@ -19,13 +22,16 @@ import {
 import {
   DEFAULT_ADMIN_CONFIG,
   DEFAULT_KEYWORDS,
+  GOOGLE_PROFILE_URL,
   INITIAL_MOCK_REVIEWS,
+  fetchGooglePlaceReviews,
   generateSeoReview,
   loadAdminConfig,
   loadPublicReviews,
   saveAdminConfig,
   savePublicReviews,
   testGeminiApiKey,
+  type GooglePlaceSummaryData,
   type KeywordCategory,
   type PublicReview,
   type ReviewAdminConfig,
@@ -89,6 +95,10 @@ export function AdminReviewPanel({
   const [sandboxLoading, setSandboxLoading] = useState(false);
   const [sandboxPreview, setSandboxPreview] = useState("");
   const [sandboxMeta, setSandboxMeta] = useState("");
+  const [googlePlace, setGooglePlace] = useState<GooglePlaceSummaryData | null>(
+    null
+  );
+  const [googleSyncing, setGoogleSyncing] = useState(false);
 
   // Search & Filters for Keywords and Reviews
   const [kwFilterCat, setKwFilterCat] = useState<"all" | KeywordCategory>("all");
@@ -101,6 +111,32 @@ export function AdminReviewPanel({
     | { type: "resetReviews" }
     | null
   >(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchGooglePlaceReviews().then((data) => {
+      if (active && data) setGooglePlace(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleRefreshGoogleSync = async () => {
+    setGoogleSyncing(true);
+    const data = await fetchGooglePlaceReviews(true);
+    if (data) {
+      setGooglePlace(data);
+      onAuditAction?.(
+        "GOOGLE_REVIEWS_SYNCED",
+        "Google Places API",
+        data.ok
+          ? `Synced ${data.rating}/5 (${data.userRatingCount} reviews, ${data.reviews.length} text items).`
+          : `Sync note: ${data.message || data.source}`
+      );
+    }
+    setGoogleSyncing(false);
+  };
 
   useEffect(() => {
     if (embedded) return;
@@ -704,6 +740,81 @@ export function AdminReviewPanel({
                     {sandboxMeta}
                   </p>
                 </div>
+              )}
+            </div>
+
+            {/* Google Places API (New) Live Profile Sync */}
+            <div className="rounded-[22px] border border-[#dfd6c7] bg-white p-5 sm:p-6 shadow-2xs flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#c58800]">
+                    Google Business Profile · Live Sync
+                  </span>
+                  <h2 className="font-display text-lg font-semibold text-[#161b22]">
+                    {googlePlace?.displayName || "Radha Travel"}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRefreshGoogleSync}
+                    disabled={googleSyncing}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd6c7] bg-[#faf7f2] hover:border-[#06214c] px-3 py-1.5 text-xs font-semibold text-[#06214c] cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${googleSyncing ? "animate-spin" : ""}`}
+                    />
+                    {googleSyncing ? "Syncing..." : "Refresh Google Sync"}
+                  </button>
+                  <a
+                    href={googlePlace?.reviewsUri || GOOGLE_PROFILE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#06214c] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#041633]"
+                  >
+                    <span>Google Maps</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+
+              {googlePlace?.ok ? (
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 font-bold text-[#06214c]">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      {googlePlace.rating.toFixed(1)} / 5
+                    </span>
+                    <span className="rounded-full bg-[#faf7f2] border border-[#dfd6c7] px-3 py-1 font-semibold text-[#161b22]">
+                      {googlePlace.userRatingCount.toLocaleString("en-IN")} Google Reviews
+                    </span>
+                    <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-semibold text-emerald-700">
+                      {googlePlace.reviews.length > 0
+                        ? `${googlePlace.reviews.length} individual review texts synced`
+                        : "Live Rating & Summary Active"}
+                    </span>
+                  </div>
+                  {googlePlace.reviewSummary && (
+                    <div className="rounded-xl border border-[#e6dccb] bg-[#faf7f2] p-3 text-xs text-[#3a4250] leading-relaxed">
+                      <p>{googlePlace.reviewSummary}</p>
+                      {googlePlace.reviewSummaryDisclosure && (
+                        <p className="mt-1 text-[10px] font-semibold text-[#6b7280]">
+                          {googlePlace.reviewSummaryDisclosure}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {googlePlace.reviews.length === 0 && (
+                    <p className="text-[11px] text-[#5a6270] leading-relaxed">
+                      Google Places API (New) is returning live rating ({googlePlace.rating}/5), total count ({googlePlace.userRatingCount}), and Gemini summary cleanly. Individual review cards will auto-merge when Google Cloud UGC review text access is enabled for your API key; local verified yatri cards below are displayed alongside live Google stats.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-[#5a6270]">
+                  {googlePlace?.message ||
+                    "Connect GOOGLE_PLACES_API_KEY in backend environment to stream live Google rating, review count, and summary."}
+                </p>
               )}
             </div>
 

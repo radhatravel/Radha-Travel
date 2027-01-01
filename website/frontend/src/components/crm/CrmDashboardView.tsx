@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Activity,
   ArrowUpRight,
@@ -19,7 +20,11 @@ import {
   type CrmRoleId,
 } from "../../data/crmStore";
 import type { TourPackage } from "../../data/packagesData";
-import type { PublicReview } from "../../data/reviewSystemStore";
+import {
+  fetchGooglePlaceReviews,
+  type GooglePlaceSummaryData,
+  type PublicReview,
+} from "../../data/reviewSystemStore";
 
 interface CrmDashboardViewProps {
   role: CrmRoleId;
@@ -40,6 +45,22 @@ export function CrmDashboardView({
   auditLogs,
   onNavigateTab,
 }: CrmDashboardViewProps) {
+  const [googlePlace, setGooglePlace] = useState<GooglePlaceSummaryData | null>(
+    null
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchGooglePlaceReviews().then((data) => {
+      if (active && data?.ok) {
+        setGooglePlace(data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const canViewAudit = hasPermission(role, "audit", "view");
   const canViewBookings = hasPermission(role, "bookings", "view");
   const publishedPkgCount = packages.filter((p) => p.publishedOnGrid).length;
@@ -52,11 +73,17 @@ export function CrmDashboardView({
     0
   );
   const avgRating =
-    reviews.length > 0
-      ? (
-          reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-        ).toFixed(1)
-      : "5.0";
+    googlePlace?.rating && googlePlace.rating > 0
+      ? googlePlace.rating.toFixed(1)
+      : reviews.length > 0
+        ? (
+            reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+          ).toFixed(1)
+        : "5.0";
+  const displayReviewCount =
+    googlePlace?.userRatingCount && googlePlace.userRatingCount > 0
+      ? googlePlace.userRatingCount
+      : reviews.length;
 
   const kpis = [
     {
@@ -82,10 +109,12 @@ export function CrmDashboardView({
     },
     {
       label: "Reviews",
-      value: `${reviews.length} · ${avgRating}/5`,
-      sub: canViewAudit
-        ? `${auditLogs.length} audit logs`
-        : "Customer feedback",
+      value: `${displayReviewCount} · ${avgRating}/5`,
+      sub: googlePlace?.ok
+        ? `Live Google · ${auditLogs.length} audit logs`
+        : canViewAudit
+          ? `${auditLogs.length} audit logs`
+          : "Customer feedback",
       icon: MessageSquareText,
       tab: "reviews" as CrmModule,
     },

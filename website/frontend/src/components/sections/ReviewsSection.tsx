@@ -15,10 +15,13 @@ import {
 import {
   GOOGLE_PROFILE_URL,
   REVIEW_STORE_EVENT,
+  fetchGooglePlaceReviews,
   generateSeoReview,
   loadAdminConfig,
   loadPublicReviews,
+  mergeGoogleAndLocalReviews,
   savePublicReviews,
+  type GooglePlaceSummaryData,
   type PublicReview,
   type ReviewAdminConfig,
 } from "../../data/reviewSystemStore";
@@ -103,16 +106,43 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
     };
   }, []);
 
+  const [googlePlace, setGooglePlace] = useState<GooglePlaceSummaryData | null>(
+    null
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchGooglePlaceReviews().then((data) => {
+      if (active && data?.ok) {
+        setGooglePlace(data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const enabledKeywords = adminConfig.keywords.filter((k) => k.enabled);
 
-  const totalReviews = reviews.length;
+  const displayedReviews = mergeGoogleAndLocalReviews(
+    googlePlace?.reviews,
+    reviews
+  );
+  const cardCount = displayedReviews.length;
+  const totalReviews =
+    googlePlace?.userRatingCount && googlePlace.userRatingCount > 0
+      ? googlePlace.userRatingCount
+      : cardCount;
   const avgRaw =
-    totalReviews > 0
-      ? reviews.reduce((sum, item) => sum + item.rating, 0) / totalReviews
-      : 5;
+    googlePlace?.rating && googlePlace.rating > 0
+      ? googlePlace.rating
+      : cardCount > 0
+        ? displayedReviews.reduce((sum, item) => sum + item.rating, 0) /
+          cardCount
+        : 5;
   const avgLabel = Number.isInteger(avgRaw) ? `${avgRaw}` : avgRaw.toFixed(1);
 
-  const cloneTail = reviews.slice(0, Math.min(3, reviews.length));
+  const cloneTail = displayedReviews.slice(0, Math.min(3, cardCount));
 
   const getCardStep = () => {
     const track = trackRef.current;
@@ -123,17 +153,17 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
 
   const scrollForwardOne = () => {
     const track = trackRef.current;
-    if (!track || totalReviews <= 1) return;
+    if (!track || cardCount <= 1) return;
     clearWrapTimer();
     const step = getCardStep();
     const current = activeIdxRef.current;
 
-    if (current < totalReviews - 1) {
+    if (current < cardCount - 1) {
       const next = current + 1;
       track.scrollTo({ left: next * step, behavior: "smooth" });
       activeIdxRef.current = next;
     } else {
-      track.scrollTo({ left: totalReviews * step, behavior: "smooth" });
+      track.scrollTo({ left: cardCount * step, behavior: "smooth" });
       activeIdxRef.current = 0;
       wrapTimerRef.current = window.setTimeout(() => {
         track.scrollTo({ left: 0, behavior: "auto" });
@@ -147,29 +177,29 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
       return;
     }
     const track = trackRef.current;
-    if (!track || totalReviews <= 1) return;
+    if (!track || cardCount <= 1) return;
     clearWrapTimer();
     const step = getCardStep();
-    const prevIdx = (activeIdxRef.current - 1 + totalReviews) % totalReviews;
+    const prevIdx = (activeIdxRef.current - 1 + cardCount) % cardCount;
     track.scrollTo({ left: prevIdx * step, behavior: "smooth" });
     activeIdxRef.current = prevIdx;
   };
 
   useEffect(() => {
-    if (isPaused || formOpen || totalReviews <= 1) return;
+    if (isPaused || formOpen || cardCount <= 1) return;
     const timer = window.setInterval(() => {
       scrollForwardOne();
     }, 3400);
     return () => window.clearInterval(timer);
-  }, [isPaused, formOpen, totalReviews]);
+  }, [isPaused, formOpen, cardCount]);
 
   const handleTrackScroll = () => {
     const track = trackRef.current;
-    if (!track || totalReviews <= 1) return;
+    if (!track || cardCount <= 1) return;
     const step = getCardStep();
     if (step <= 0) return;
     const rawIdx = Math.round(track.scrollLeft / step);
-    if (rawIdx >= totalReviews) {
+    if (rawIdx >= cardCount) {
       activeIdxRef.current = 0;
       if (wrapTimerRef.current === null) {
         wrapTimerRef.current = window.setTimeout(() => {
@@ -179,7 +209,7 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
       }
       return;
     }
-    activeIdxRef.current = Math.max(0, Math.min(totalReviews - 1, rawIdx));
+    activeIdxRef.current = Math.max(0, Math.min(cardCount - 1, rawIdx));
   };
 
   const toggleKeyword = (label: string) => {
@@ -316,7 +346,7 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
                   ))}
                 </div>
                 <span className="text-xs sm:text-sm text-[#475569]">
-                  ({totalReviews} reviews)
+                  ({totalReviews.toLocaleString("en-IN")} reviews)
                 </span>
               </div>
             </div>
@@ -362,7 +392,7 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
               </a>
             ) : (
               <a
-                href={GOOGLE_PROFILE_URL}
+                href={googlePlace?.reviewsUri || GOOGLE_PROFILE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="h-9 rounded-full border border-[#e2e8f0] bg-[#f1f5f9] hover:bg-[#e2e8f0]/80 px-4 text-xs sm:text-sm font-semibold text-[#0f172a] inline-flex items-center gap-1.5 transition-colors"
@@ -373,6 +403,39 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
             )}
           </div>
         </div>
+
+        {/* Live Google Customer Summary (Places API New + Attribution) */}
+        {googlePlace?.ok && googlePlace.reviewSummary && (
+          <div className="mx-auto w-full max-w-4xl rounded-2xl border border-[#e2e8f0] bg-white/95 px-4 sm:px-6 py-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col gap-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#0A2240]">
+                <GoogleBadgeIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>Google Customer Summary</span>
+                {googlePlace.reviewSummaryDisclosure && (
+                  <span className="font-semibold normal-case tracking-normal text-[#64748b]">
+                    · {googlePlace.reviewSummaryDisclosure}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs sm:text-[13px] text-[#334155] leading-relaxed">
+                {googlePlace.reviewSummary}
+              </p>
+            </div>
+            <a
+              href={
+                googlePlace.writeAReviewUri ||
+                googlePlace.reviewsUri ||
+                GOOGLE_PROFILE_URL
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 self-start sm:self-center inline-flex items-center gap-1.5 rounded-full border border-[#cbd5e1] bg-[#f8fafc] hover:bg-[#f1f5f9] px-3.5 py-1.5 text-xs font-semibold text-[#0f172a] transition-colors whitespace-nowrap"
+            >
+              <span>Review on Google</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        )}
 
         {/* Submission Toast */}
         <AnimatePresence>
@@ -589,7 +652,7 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
           className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {[
-            ...reviews.map((review) => ({ review, key: review.id })),
+            ...displayedReviews.map((review) => ({ review, key: review.id })),
             ...cloneTail.map((review) => ({
               review,
               key: `${review.id}-loop-clone`,
@@ -669,7 +732,7 @@ export function ReviewsSection({ standalone = false }: { standalone?: boolean })
                   </span>
 
                   <a
-                    href={review.profileUrl || GOOGLE_PROFILE_URL}
+                    href={review.profileUrl || googlePlace?.reviewsUri || GOOGLE_PROFILE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs font-medium text-[#64748b] hover:text-[#1e40af] transition-colors whitespace-nowrap"

@@ -12,6 +12,7 @@ import { invoicesRouter } from "./routes/invoices";
 import { mediaRouter } from "./routes/media";
 import { notificationsRouter } from "./routes/notifications";
 import { packagesRouter } from "./routes/packages";
+import { reviewsRouter } from "./routes/reviews";
 import { webhooksRouter } from "./routes/webhooks";
 import { whatsappRouter } from "./routes/whatsapp";
 import { startOpenwaAutoSync } from "./services/openwaManager";
@@ -90,6 +91,7 @@ app.get("/", (_req, res) => {
       "GET /api/invoices/public/:shareToken",
       "POST /api/invoices/:shareToken/share-whatsapp",
       "GET /api/crm/overview",
+      "GET /api/reviews/google",
     ],
   });
 });
@@ -103,6 +105,7 @@ app.use("/api/packages", packagesRouter);
 app.use("/api/media", mediaRouter);
 app.use("/api/invoices", invoicesRouter);
 app.use("/api/crm", crmRouter);
+app.use("/api/reviews", reviewsRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ ok: false, error: "Route not found" });

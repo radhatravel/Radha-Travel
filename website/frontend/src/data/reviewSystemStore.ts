@@ -11,6 +11,8 @@ export interface PublicReview {
   profileUrl?: string;
 }
 
+import { API_BASE } from "./apiConfig";
+
 export type KeywordCategory = "trip" | "fleet" | "experience";
 
 export interface ReviewKeyword {
@@ -405,4 +407,101 @@ export async function testGeminiApiKey(
       message: `Network error testing key: ${err instanceof Error ? err.message : "unknown"}`,
     };
   }
+}
+
+export interface GoogleReviewItem {
+  id: string;
+  authorName: string;
+  authorPhotoUrl?: string;
+  authorProfileUrl?: string;
+  rating: number;
+  comment: string;
+  relativeTime?: string;
+  publishTime?: string;
+  googleMapsUri?: string;
+}
+
+export interface GooglePlaceSummaryData {
+  ok: boolean;
+  source: "google_places_new" | "unconfigured" | "error";
+  cached: boolean;
+  placeId: string;
+  displayName: string;
+  rating: number;
+  userRatingCount: number;
+  reviewSummary?: string;
+  reviewSummaryDisclosure?: string;
+  generativeSummary?: string;
+  googleMapsUri: string;
+  reviewsUri: string;
+  writeAReviewUri: string;
+  reviews: GoogleReviewItem[];
+  fetchedAt: string;
+  message?: string;
+}
+
+let cachedGooglePlaceData: GooglePlaceSummaryData | null = null;
+let googlePlacePromise: Promise<GooglePlaceSummaryData | null> | null = null;
+
+export async function fetchGooglePlaceReviews(
+  forceRefresh = false
+): Promise<GooglePlaceSummaryData | null> {
+  if (!forceRefresh && cachedGooglePlaceData?.ok) {
+    return cachedGooglePlaceData;
+  }
+  if (!forceRefresh && googlePlacePromise) {
+    return googlePlacePromise;
+  }
+
+  const run = async (): Promise<GooglePlaceSummaryData | null> => {
+    try {
+      const url = `${API_BASE}/api/reviews/google${forceRefresh ? "?refresh=1" : ""}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return null;
+      const data = (await res.json()) as GooglePlaceSummaryData;
+      if (data && data.ok) {
+        cachedGooglePlaceData = data;
+      }
+      return data;
+    } catch {
+      return null;
+    } finally {
+      googlePlacePromise = null;
+    }
+  };
+
+  googlePlacePromise = run();
+  return googlePlacePromise;
+}
+
+export function mergeGoogleAndLocalReviews(
+  googleReviews: GoogleReviewItem[] | undefined,
+  localReviews: PublicReview[]
+): PublicReview[] {
+  if (!googleReviews || googleReviews.length === 0) {
+    return localReviews;
+  }
+  const seen = new Set<string>();
+  const mappedGoogle: PublicReview[] = googleReviews.map((item) => {
+    const key = `${item.authorName.toLowerCase()}::${item.comment.slice(0, 48).toLowerCase()}`;
+    seen.add(key);
+    return {
+      id: item.id,
+      authorName: item.authorName,
+      avatarUrl: item.authorPhotoUrl,
+      rating: Math.max(1, Math.min(5, Math.round(item.rating || 5))) as 1 | 2 | 3 | 4 | 5,
+      routeTaken: "Google Verified Review",
+      comment: item.comment,
+      timeAgo: item.relativeTime || "Google Maps",
+      profileUrl: item.googleMapsUri || item.authorProfileUrl,
+      keywords: ["Google Maps", "Verified Yatri"],
+    } as PublicReview;
+  });
+
+  const filteredLocal = localReviews.filter((localItem) => {
+    const key = `${localItem.authorName.toLowerCase()}::${localItem.comment.slice(0, 48).toLowerCase()}`;
+    return !seen.has(key);
+  });
+
+  return [...mappedGoogle, ...filteredLocal];
 }

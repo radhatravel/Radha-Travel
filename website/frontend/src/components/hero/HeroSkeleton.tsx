@@ -9,7 +9,9 @@ import { ArrowRight, Bus, MapPin, ShieldCheck, X } from "lucide-react";
 import { HERO_DESTINATIONS } from "../../data/heroDestinations";
 import {
   REVIEW_STORE_EVENT,
+  fetchGooglePlaceReviews,
   loadPublicReviews,
+  type GooglePlaceSummaryData,
 } from "../../data/reviewSystemStore";
 import { SPRING_SETTLE } from "../motion/skeletonMotion";
 import { HeroBottomCard } from "./HeroBottomCard";
@@ -47,28 +49,43 @@ export function HeroSkeleton({ onRouteTargeted }: HeroSkeletonProps) {
       .filter((item) => Boolean(item.avatarUrl))
       .slice(0, 3)
       .map((item) => ({ name: item.authorName, url: item.avatarUrl! }));
-    return { count, avg, avatars };
+    return { count, avg, avatars, isGoogle: false };
   });
 
   useEffect(() => {
-    const syncStats = () => {
+    let active = true;
+    let latestGoogle: GooglePlaceSummaryData | null = null;
+
+    const computeStats = (gp: GooglePlaceSummaryData | null) => {
       const items = loadPublicReviews();
-      const count = items.length;
-      const avg =
-        count > 0
+      const hasGoogle = Boolean(gp?.ok && gp.userRatingCount > 0 && gp.rating > 0);
+      const count = hasGoogle ? gp!.userRatingCount : items.length;
+      const avg = hasGoogle
+        ? gp!.rating.toFixed(1)
+        : items.length > 0
           ? (
-              items.reduce((sum, item) => sum + item.rating, 0) / count
+              items.reduce((sum, item) => sum + item.rating, 0) / items.length
             ).toFixed(1)
           : "5.0";
       const avatars = items
         .filter((item) => Boolean(item.avatarUrl))
         .slice(0, 3)
         .map((item) => ({ name: item.authorName, url: item.avatarUrl! }));
-      setReviewStats({ count, avg, avatars });
+      setReviewStats({ count, avg, avatars, isGoogle: hasGoogle });
     };
+
+    const syncStats = () => computeStats(latestGoogle);
+
+    fetchGooglePlaceReviews().then((gp) => {
+      if (!active || !gp?.ok) return;
+      latestGoogle = gp;
+      computeStats(gp);
+    });
+
     window.addEventListener(REVIEW_STORE_EVENT, syncStats);
     window.addEventListener("storage", syncStats);
     return () => {
+      active = false;
       window.removeEventListener(REVIEW_STORE_EVENT, syncStats);
       window.removeEventListener("storage", syncStats);
     };
@@ -230,7 +247,7 @@ export function HeroSkeleton({ onRouteTargeted }: HeroSkeletonProps) {
               </div>
               <div className="min-w-0">
                 <p className="font-display text-xs font-bold text-[#161b22] leading-tight truncate">
-                  {reviewStats.count} Reviews · {reviewStats.avg}/5
+                  {reviewStats.count.toLocaleString("en-IN")} {reviewStats.isGoogle ? "Google Reviews" : "Reviews"} · {reviewStats.avg}/5
                 </p>
                 <p className="text-[10px] font-medium text-[#5a6270] flex items-center gap-0.5 truncate">
                   <ShieldCheck className="h-2.5 w-2.5 text-[#c58800] shrink-0" />

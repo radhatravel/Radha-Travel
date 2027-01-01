@@ -80,6 +80,12 @@ export const env = {
   ).trim(),
   cloudinaryFolder: (process.env.CLOUDINARY_FOLDER || "radha-travels").trim(),
 
+  // Google Places API (New)
+  googlePlacesApiKey: (process.env.GOOGLE_PLACES_API_KEY || "").trim(),
+  googlePlaceId: (
+    process.env.GOOGLE_PLACE_ID || "ChIJnwBHwoTpwjsRjcsWto8wWwc"
+  ).trim(),
+
   // Secrets
   jwtSecret: process.env.JWT_SECRET || "dev-jwt-secret-change-in-production",
   crmAdminApiKey: (process.env.CRM_ADMIN_API_KEY || "").trim(),
