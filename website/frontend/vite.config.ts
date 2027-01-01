@@ -1,6 +1,61 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+
+function toAdminHtml(html: string): string {
+  return html
+    .replace(
+      'href="/manifest.webmanifest"',
+      'href="/admin-manifest.webmanifest"'
+    )
+    .replace(
+      '<meta name="apple-mobile-web-app-title" content="Radha Travel" />',
+      '<meta name="apple-mobile-web-app-title" content="Radha Admin" />'
+    )
+    .replace(
+      /<title>[\s\S]*?<\/title>/,
+      "<title>Radha Admin | Radha Travel CRM</title>"
+    )
+    .replace(
+      "</head>",
+      '    <meta name="robots" content="noindex, nofollow" />\n  </head>'
+    );
+}
+
+/**
+ * Generates dedicated `/admin` HTML (`dist/admin.html` & `dist/admin/index.html`)
+ * pointing to `/admin-manifest.webmanifest` so Chrome/Android/iOS install
+ * `/admin` as its own standalone Admin PWA rather than the public landing page.
+ */
+function adminPwaHtmlPlugin(): Plugin {
+  let outDir = resolve(process.cwd(), "dist");
+
+  return {
+    name: "admin-pwa-html",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    transformIndexHtml(html, ctx) {
+      const reqUrl = ctx.originalUrl || ctx.path || "";
+      const cleanPath = reqUrl.split("?")[0].replace(/\/+$/, "");
+      if (cleanPath === "/admin" || cleanPath === "/crm") {
+        return toAdminHtml(html);
+      }
+      return html;
+    },
+    closeBundle() {
+      const indexPath = resolve(outDir, "index.html");
+      if (!existsSync(indexPath)) return;
+      const adminHtml = toAdminHtml(readFileSync(indexPath, "utf8"));
+      writeFileSync(resolve(outDir, "admin.html"), adminHtml, "utf8");
+      const adminDir = resolve(outDir, "admin");
+      mkdirSync(adminDir, { recursive: true });
+      writeFileSync(resolve(adminDir, "index.html"), adminHtml, "utf8");
+    },
+  };
+}
 
 /** Rewrites Open Graph URLs to the active HTTPS tunnel host during dev/preview. */
 function dynamicOgOriginPlugin(): Plugin {
@@ -56,7 +111,7 @@ function dynamicOgOriginPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), dynamicOgOriginPlugin()],
+  plugins: [react(), tailwindcss(), dynamicOgOriginPlugin(), adminPwaHtmlPlugin()],
   build: {
     rollupOptions: {
       output: {

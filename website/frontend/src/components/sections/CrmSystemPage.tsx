@@ -253,6 +253,10 @@ export function CrmSystemPage({
 
   const handleInstallClick = async () => {
     setProfileMenuOpen(false);
+    if (window.location.pathname.replace(/\/+$/, "") !== "/admin") {
+      window.location.assign("/admin");
+      return;
+    }
     const outcome = await promptInstall();
     if (outcome === "manual") {
       setInstallGuideOpen(true);
@@ -629,18 +633,18 @@ export function CrmSystemPage({
 
         <p className="text-xs text-slate-600 leading-relaxed">
           {isIos
-            ? "On iPhone / iPad Safari: tap the Share button at the bottom bar, then choose “Add to Home Screen”."
-            : "To install as a standalone app on this device:"}
+            ? "On iPhone / iPad Safari: ensure the address bar shows /admin, tap the Share button, then choose “Add to Home Screen” for Radha Admin."
+            : "Install Radha Admin as its own standalone app that opens directly to /admin:"}
         </p>
 
         {!isIos && (
           <ul className="space-y-1.5 rounded-xl bg-[#f4f7fb] border border-slate-200/80 p-3 text-xs text-slate-700">
             <li>
-              <strong>Android Chrome:</strong> Tap menu (<strong>⋮</strong>) →{" "}
+              <strong>Android Chrome:</strong> Open <strong>/admin</strong>, tap menu (<strong>⋮</strong>) →{" "}
               <strong>Install app</strong> or <strong>Add to Home screen</strong>.
             </li>
             <li>
-              <strong>Desktop Chrome / Edge:</strong> Click the install icon in the right side of the address bar.
+              <strong>Desktop Chrome / Edge:</strong> Click the install icon in the right side of the address bar on <strong>/admin</strong>.
             </li>
           </ul>
         )}

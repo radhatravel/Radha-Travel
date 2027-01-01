@@ -17,6 +17,7 @@ import {
   type TourPackage,
   getManagedPackages,
 } from "./data/packagesData";
+import { isRunningStandalone } from "./data/pwaInstall";
 
 const SecondSectionSkeleton = lazyWithRetry(() =>
   import("./components/sections/SecondSectionSkeleton").then((m) => ({
@@ -287,7 +288,21 @@ export function App() {
   const [returnToPackagesPage, setReturnToPackagesPage] = useState(false);
 
   useEffect(() => {
+    if (
+      (window.location.hash === "#admin" || window.location.hash === "#crm") &&
+      window.location.pathname.replace(/\/+$/, "") !== "/admin"
+    ) {
+      window.location.replace("/admin");
+      return;
+    }
     const syncRoute = () => {
+      if (
+        (window.location.hash === "#admin" || window.location.hash === "#crm") &&
+        window.location.pathname.replace(/\/+$/, "") !== "/admin"
+      ) {
+        window.location.replace("/admin");
+        return;
+      }
       const nextPkg = getPackageFromHash();
       setSelectedPackage(nextPkg);
       setShowBusServices(!nextPkg && isBusServicesRoute());
@@ -385,6 +400,13 @@ export function App() {
   };
 
   const handleBackHome = () => {
+    if (
+      isRunningStandalone() &&
+      window.location.pathname.replace(/\/+$/, "").startsWith("/admin")
+    ) {
+      window.open("/", "_blank", "noopener,noreferrer");
+      return;
+    }
     setShowBusServices(false);
     setShowAdminPanel(false);
     setShowCrmPage(false);
@@ -550,6 +572,10 @@ export function App() {
     }
 
     if (sectionHash === "#admin") {
+      if (window.location.pathname.replace(/\/+$/, "") !== "/admin") {
+        window.location.assign("/admin");
+        return;
+      }
       setSelectedPackage(null);
       setShowBusServices(false);
       setShowReviewsPage(false);
@@ -561,7 +587,6 @@ export function App() {
       setShowPackagesPage(false);
       setShowCrmPage(false);
       setShowAdminPanel(true);
-      window.location.hash = "admin";
       return;
     }
 

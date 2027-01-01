@@ -1,8 +1,10 @@
 {
+  "id": "/",
   "name": "Radha Travel Pune",
   "short_name": "Radha Travel",
   "description": "Book 13 & 17-seater AC Force Urbania vans, AC Sleeper buses, and Mono buses from Hadapsar, Pune for Maharashtra & all-India yatras.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#fdfaf3",
   "theme_color": "#06214c",

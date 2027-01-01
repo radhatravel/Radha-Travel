@@ -1,0 +1,25 @@
+{
+  "id": "/admin",
+  "name": "Radha Travel Admin",
+  "short_name": "Radha Admin",
+  "description": "Radha Travel Pune Admin & CRM Dashboard for bookings, fleet, invoices, gallery, and WhatsApp operations.",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#06214c",
+  "theme_color": "#06214c",
+  "icons": [
+    {
+      "src": "/favicon.png?v=4",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/radha-favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
