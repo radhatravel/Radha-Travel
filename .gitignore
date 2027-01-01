@@ -34,5 +34,7 @@ whatsapp-agent/OpenWA/
 # Tooling & OS
 .qodo/
 .playwright-mcp/
+brag-output/
+brag-output-*/
 .DS_Store
 Thumbs.db
