@@ -214,13 +214,13 @@ export function AboutPage({ onBack }: AboutPageProps) {
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-[#efe7da] flex items-center gap-2">
+              <div className="pt-3 border-t border-[#efe7da] flex flex-wrap items-center gap-2">
                 <a
                   href={`tel:+${akshayContact.raw}`}
-                  className="flex-1 min-w-0 h-9.5 px-2.5 sm:px-3.5 rounded-xl bg-[#06214c] hover:bg-[#041633] text-white text-[11.5px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                  className="flex-1 min-w-[170px] h-9.5 px-3 rounded-xl bg-[#06214c] hover:bg-[#041633] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
                 >
                   <Phone className="h-3.5 w-3.5 text-[#f5b700] shrink-0" />
-                  <span className="truncate">{akshayContact.display}</span>
+                  <span>{akshayContact.display}</span>
                 </a>
                 <a
                   href={buildWhatsAppUrl(
@@ -228,7 +228,7 @@ export function AboutPage({ onBack }: AboutPageProps) {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 min-w-0 h-9.5 px-2.5 sm:px-3.5 rounded-xl bg-[#16a34a] hover:bg-[#15803d] text-white text-[11.5px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                  className="flex-1 min-w-[125px] h-9.5 px-3 rounded-xl bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
                 >
                   <WhatsAppIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                   <span>WhatsApp</span>
@@ -292,17 +292,17 @@ export function AboutPage({ onBack }: AboutPageProps) {
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-[#efe7da] flex flex-wrap items-center gap-2">
+              <div className="pt-3 border-t border-[#efe7da] grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <a
                   href={`tel:+${officeContact.raw}`}
-                  className="flex-1 min-w-[140px] h-9.5 px-3 rounded-xl border border-[#dfd6c7] bg-[#faf7f2] hover:border-[#06214c] text-[#06214c] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                  className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-[#dfd6c7] bg-[#faf7f2] hover:border-[#06214c] text-[#06214c] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap overflow-hidden transition-colors"
                 >
                   <Phone className="h-3.5 w-3.5 text-[#c58800] shrink-0" />
                   <span>Office: {officeContact.display}</span>
                 </a>
                 <a
                   href={`tel:+${deskContact.raw}`}
-                  className="flex-1 min-w-[140px] h-9.5 px-3 rounded-xl border border-[#dfd6c7] bg-[#faf7f2] hover:border-[#06214c] text-[#06214c] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                  className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-[#dfd6c7] bg-[#faf7f2] hover:border-[#06214c] text-[#06214c] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap overflow-hidden transition-colors"
                 >
                   <Phone className="h-3.5 w-3.5 text-[#c58800] shrink-0" />
                   <span>Desk: {deskContact.display}</span>
