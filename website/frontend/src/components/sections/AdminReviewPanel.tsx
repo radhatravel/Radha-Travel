@@ -950,6 +950,7 @@ export function AdminReviewPanel({
                   {/* Temporary Featurable Free Bridge */}
                   <form
                     onSubmit={handleSaveFeaturable}
+                    autoComplete="off"
                     className="rounded-xl border border-[#dfd6c7] bg-[#faf7f2] p-3 flex flex-col gap-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -968,16 +969,20 @@ export function AdminReviewPanel({
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                       <input
                         type="text"
+                        name="featurable_widget_uuid"
+                        autoComplete="off"
                         value={featurableIdInput}
                         onChange={(e) => setFeaturableIdInput(e.target.value)}
-                        placeholder="Paste Featurable Widget ID (UUID)..."
+                        placeholder="Paste Featurable Widget UUID (e.g. 9f1c...)..."
                         className="sm:col-span-5 h-9 rounded-lg border border-[#dfd6c7] bg-white px-2.5 text-xs text-[#161b22] outline-none focus:border-[#06214c]"
                       />
                       <input
-                        type="password"
+                        type="text"
+                        name="featurable_api_key"
+                        autoComplete="off"
                         value={featurableKeyInput}
                         onChange={(e) => setFeaturableKeyInput(e.target.value)}
-                        placeholder="Optional v2 API Key (if any)"
+                        placeholder="Optional Featurable v2 API Key"
                         className="sm:col-span-4 h-9 rounded-lg border border-[#dfd6c7] bg-white px-2.5 text-xs text-[#161b22] outline-none focus:border-[#06214c]"
                       />
                       <button
