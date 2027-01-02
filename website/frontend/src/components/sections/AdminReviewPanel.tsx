@@ -34,6 +34,7 @@ import {
   loadAdminConfig,
   loadPublicReviews,
   saveAdminConfig,
+  saveFeaturableWidgetConfig,
   savePublicReviews,
   testGeminiApiKey,
   type GooglePlaceSummaryData,
@@ -112,6 +113,9 @@ export function AdminReviewPanel({
   const [curMapsUrl, setCurMapsUrl] = useState("");
   const [curComment, setCurComment] = useState("");
   const [curSaving, setCurSaving] = useState(false);
+  const [featurableIdInput, setFeaturableIdInput] = useState("");
+  const [featurableKeyInput, setFeaturableKeyInput] = useState("");
+  const [featurableSaving, setFeaturableSaving] = useState(false);
 
   // Search & Filters for Keywords and Reviews
   const [kwFilterCat, setKwFilterCat] = useState<"all" | KeywordCategory>("all");
@@ -128,7 +132,12 @@ export function AdminReviewPanel({
   useEffect(() => {
     let active = true;
     fetchGooglePlaceReviews().then((data) => {
-      if (active && data) setGooglePlace(data);
+      if (active && data) {
+        setGooglePlace(data);
+        if (data.featurableWidgetId) {
+          setFeaturableIdInput(data.featurableWidgetId);
+        }
+      }
     });
     fetchCuratedGoogleReviews().then((items) => {
       if (active) setCuratedReviews(items);
@@ -137,6 +146,27 @@ export function AdminReviewPanel({
       active = false;
     };
   }, []);
+
+  const handleSaveFeaturable = async (e: FormEvent) => {
+    e.preventDefault();
+    setFeaturableSaving(true);
+    const saved = await saveFeaturableWidgetConfig(
+      featurableIdInput.trim(),
+      featurableKeyInput.trim() || undefined
+    );
+    if (saved) {
+      onAuditAction?.(
+        "FEATURABLE_CONFIG_UPDATED",
+        "Google Reviews Temporary Bridge",
+        featurableIdInput.trim()
+          ? `Connected Featurable Widget ID ${featurableIdInput.trim()} (auto-replaced when GBP approves).`
+          : "Cleared Featurable Widget ID."
+      );
+      const refreshed = await fetchGooglePlaceReviews(true);
+      if (refreshed) setGooglePlace(refreshed);
+    }
+    setFeaturableSaving(false);
+  };
 
   const handleSaveCuratedReview = async (e: FormEvent) => {
     e.preventDefault();
@@ -884,9 +914,11 @@ export function AdminReviewPanel({
                         ? `Latest ${googlePlace.reviews.length} reviews (${
                             googlePlace.source === "google_gbp_oauth"
                               ? "Live GBP OAuth"
-                              : googlePlace.source === "google_curated_temp"
-                                ? "Temp Real Google Links"
-                                : "Places API"
+                              : googlePlace.source === "featurable_temp"
+                                ? "Featurable Temp Sync"
+                                : googlePlace.source === "google_curated_temp"
+                                  ? "Temp Real Google Links"
+                                  : "Places API"
                           })`
                         : "Live Rating & Summary Active"}
                     </span>
@@ -909,6 +941,54 @@ export function AdminReviewPanel({
                       <strong>GBP Sync Status:</strong> {googlePlace.gbpStatusMessage}
                     </div>
                   )}
+                  {googlePlace.featurableStatusMessage && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 leading-relaxed">
+                      <strong>Featurable Sync:</strong> {googlePlace.featurableStatusMessage}
+                    </div>
+                  )}
+
+                  {/* Temporary Featurable Free Bridge */}
+                  <form
+                    onSubmit={handleSaveFeaturable}
+                    className="rounded-xl border border-[#dfd6c7] bg-[#faf7f2] p-3 flex flex-col gap-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#06214c]">
+                        Temporary Free Bridge · Featurable Widget ID
+                      </span>
+                      <a
+                        href="https://featurable.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-semibold text-[#1a73e8] hover:underline inline-flex items-center gap-1"
+                      >
+                        Get Free Widget ID <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                      <input
+                        type="text"
+                        value={featurableIdInput}
+                        onChange={(e) => setFeaturableIdInput(e.target.value)}
+                        placeholder="Paste Featurable Widget ID (UUID)..."
+                        className="sm:col-span-5 h-9 rounded-lg border border-[#dfd6c7] bg-white px-2.5 text-xs text-[#161b22] outline-none focus:border-[#06214c]"
+                      />
+                      <input
+                        type="password"
+                        value={featurableKeyInput}
+                        onChange={(e) => setFeaturableKeyInput(e.target.value)}
+                        placeholder="Optional v2 API Key (if any)"
+                        className="sm:col-span-4 h-9 rounded-lg border border-[#dfd6c7] bg-white px-2.5 text-xs text-[#161b22] outline-none focus:border-[#06214c]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={featurableSaving}
+                        className="sm:col-span-3 h-9 rounded-lg bg-[#06214c] hover:bg-[#041633] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      >
+                        {featurableSaving ? "Saving..." : "Save & Sync"}
+                      </button>
+                    </div>
+                  </form>
                   {googlePlace.reviewSummary && (
                     <div className="rounded-xl border border-[#e6dccb] bg-[#faf7f2] p-3 text-xs text-[#3a4250] leading-relaxed">
                       <p>{googlePlace.reviewSummary}</p>

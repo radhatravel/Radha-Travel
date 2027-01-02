@@ -34,6 +34,7 @@ export interface GooglePlaceReviewsPayload {
   source:
     | "google_gbp_oauth"
     | "google_places_new"
+    | "featurable_temp"
     | "google_curated_temp"
     | "unconfigured"
     | "error";
@@ -51,6 +52,9 @@ export interface GooglePlaceReviewsPayload {
   reviews: GoogleReviewItem[];
   reviewsLimit: number;
   temporaryCuratedCount?: number;
+  featurableConfigured?: boolean;
+  featurableWidgetId?: string;
+  featurableStatusMessage?: string;
   gbpOauthConfigured: boolean;
   gbpConnected: boolean;
   gbpAccountName?: string;
@@ -109,6 +113,8 @@ interface StoredGbpAuth {
   locn: string | null;
   lref: Date | null;
   err: string | null;
+  fwid?: string | null;
+  fak?: string | null;
 }
 
 const memoryGbpStore = new Map<string, StoredGbpAuth>();
@@ -208,6 +214,8 @@ async function loadGbpSession(placeId: string): Promise<StoredGbpAuth | null> {
         locn?: string | null;
         lref?: Date | null;
         err?: string | null;
+        fwid?: string | null;
+        fak?: string | null;
       } | null>();
       if (doc) {
         const mapped: StoredGbpAuth = {
@@ -218,6 +226,8 @@ async function loadGbpSession(placeId: string): Promise<StoredGbpAuth | null> {
           locn: doc.locn ?? null,
           lref: doc.lref ? new Date(doc.lref) : null,
           err: doc.err ?? null,
+          fwid: doc.fwid ?? null,
+          fak: doc.fak ?? null,
         };
         memoryGbpStore.set(placeId, mapped);
         return mapped;
@@ -230,15 +240,17 @@ async function loadGbpSession(placeId: string): Promise<StoredGbpAuth | null> {
   const mem = memoryGbpStore.get(placeId);
   if (mem) return mem;
 
-  if (env.googleGbpRefreshToken) {
+  if (env.googleGbpRefreshToken || env.featurableWidgetId) {
     return {
-      rtok: env.googleGbpRefreshToken,
+      rtok: env.googleGbpRefreshToken || null,
       atok: null,
       aexp: null,
       accn: env.googleGbpAccountId || null,
       locn: env.googleGbpLocationId || null,
       lref: null,
       err: null,
+      fwid: env.featurableWidgetId || null,
+      fak: env.featurableApiKey || null,
     };
   }
   return null;
@@ -256,6 +268,8 @@ async function saveGbpSession(
     locn: null,
     lref: null,
     err: null,
+    fwid: null,
+    fak: null,
   };
   const next: StoredGbpAuth = {
     rtok: patch.rtok !== undefined ? patch.rtok : existing.rtok,
@@ -265,6 +279,8 @@ async function saveGbpSession(
     locn: patch.locn !== undefined ? patch.locn : existing.locn,
     lref: patch.lref !== undefined ? patch.lref : existing.lref,
     err: patch.err !== undefined ? patch.err : existing.err,
+    fwid: patch.fwid !== undefined ? patch.fwid : existing.fwid ?? null,
+    fak: patch.fak !== undefined ? patch.fak : existing.fak ?? null,
   };
   memoryGbpStore.set(placeId, next);
 
@@ -283,6 +299,8 @@ async function saveGbpSession(
             locn: next.locn,
             lref: next.lref,
             err: next.err,
+            fwid: next.fwid ?? null,
+            fak: next.fak ?? null,
           },
         },
         { upsert: true, returnDocument: "after" }
@@ -586,6 +604,148 @@ async function fetchLatestGbpReviews(
       statusMessage: msg,
     };
   }
+}
+
+interface FeaturableRawReview {
+  id?: string;
+  reviewId?: string;
+  authorName?: string;
+  reviewer?: {
+    displayName?: string;
+    profilePhotoUrl?: string;
+  };
+  rating?: number;
+  starRating?: string;
+  text?: string;
+  comment?: string;
+  relativeTimeDescription?: string;
+  createTime?: string;
+  updateTime?: string;
+  time?: number;
+  googleMapsUri?: string;
+}
+
+interface FeaturableApiResponse {
+  success?: boolean;
+  averageRating?: number;
+  totalReviewCount?: number;
+  profileUrl?: string;
+  reviews?: FeaturableRawReview[];
+  widget?: {
+    averageRating?: number;
+    totalReviewCount?: number;
+    profileUrl?: string;
+    reviews?: FeaturableRawReview[];
+  };
+  error?: string;
+  message?: string;
+}
+
+async function fetchFeaturableReviews(
+  widgetId: string,
+  apiKey: string,
+  fallbackUri: string,
+  limit: number
+): Promise<{
+  reviews: GoogleReviewItem[];
+  averageRating?: number;
+  totalReviewCount?: number;
+  profileUrl?: string;
+  statusMessage?: string;
+}> {
+  const cleanId = widgetId.trim();
+  if (!cleanId) return { reviews: [] };
+
+  const endpoints = apiKey
+    ? [
+        `https://featurable.com/api/v2/widgets/${encodeURIComponent(cleanId)}`,
+        `https://featurable.com/api/v1/widgets/${encodeURIComponent(cleanId)}`,
+      ]
+    : [
+        `https://featurable.com/api/v1/widgets/${encodeURIComponent(cleanId)}`,
+        `https://featurable.com/api/v2/widgets/${encodeURIComponent(cleanId)}`,
+      ];
+
+  let lastErr = "";
+  for (const endpoint of endpoints) {
+    try {
+      const headers: Record<string, string> = { Accept: "application/json" };
+      if (apiKey) headers["X-API-Key"] = apiKey;
+
+      const res = await fetch(endpoint, {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) {
+        lastErr = `Featurable returned HTTP ${res.status}`;
+        continue;
+      }
+      const data = (await res.json()) as FeaturableApiResponse;
+      const rawList = data.reviews || data.widget?.reviews || [];
+      if (!Array.isArray(rawList)) {
+        lastErr = data.message || data.error || "Invalid Featurable payload.";
+        continue;
+      }
+
+      const mapped = rawList
+        .map<GoogleReviewItem | null>((item, idx) => {
+          const comment = (item.comment || item.text || "").trim();
+          const rating =
+            typeof item.rating === "number"
+              ? item.rating
+              : mapStarRating(item.starRating);
+          if (!comment && !rating) return null;
+          const tsIso =
+            item.updateTime ||
+            item.createTime ||
+            (typeof item.time === "number"
+              ? new Date(item.time * 1000).toISOString()
+              : undefined);
+          return {
+            id: item.reviewId || item.id || `featurable-${idx}`,
+            authorName:
+              item.reviewer?.displayName ||
+              item.authorName ||
+              "Google Reviewer",
+            authorPhotoUrl: item.reviewer?.profilePhotoUrl || undefined,
+            rating: Math.max(1, Math.min(5, Math.round(rating || 5))),
+            comment: comment || `Rated ${rating}/5 stars on Google Maps.`,
+            relativeTime:
+              item.relativeTimeDescription ||
+              (tsIso ? formatRelativeDate(tsIso) : "Google Maps"),
+            publishTime: tsIso,
+            googleMapsUri:
+              item.googleMapsUri ||
+              data.profileUrl ||
+              data.widget?.profileUrl ||
+              fallbackUri,
+          };
+        })
+        .filter((x): x is GoogleReviewItem => x !== null)
+        .sort((a, b) => {
+          const ta = a.publishTime ? new Date(a.publishTime).getTime() : 0;
+          const tb = b.publishTime ? new Date(b.publishTime).getTime() : 0;
+          return tb - ta;
+        })
+        .slice(0, limit);
+
+      return {
+        reviews: mapped,
+        averageRating: data.averageRating ?? data.widget?.averageRating,
+        totalReviewCount: data.totalReviewCount ?? data.widget?.totalReviewCount,
+        profileUrl: data.profileUrl ?? data.widget?.profileUrl,
+      };
+    } catch (err) {
+      lastErr =
+        err instanceof Error ? err.message : "Failed reaching Featurable API";
+    }
+  }
+
+  return {
+    reviews: [],
+    statusMessage: lastErr || "Unable to fetch Featurable widget reviews.",
+  };
 }
 
 function buildFallbackPayload(
@@ -966,9 +1126,32 @@ reviewsRouter.delete(
 );
 
 /**
+ * POST /api/reviews/featurable/config
+ * Saves temporary Featurable Widget ID (+ optional API key) in MongoDB `gbs`.
+ */
+reviewsRouter.post(
+  "/featurable/config",
+  requireCrmAdminIfConfigured,
+  async (req: Request, res: Response) => {
+    const placeId = env.googlePlaceId || "ChIJnwBHwoTpwjsRjcsWto8wWwc";
+    const body = req.body as { widgetId?: string; apiKey?: string };
+    const widgetId = String(body.widgetId || "").trim();
+    const apiKey =
+      body.apiKey !== undefined ? String(body.apiKey || "").trim() : undefined;
+
+    await saveGbpSession(placeId, {
+      fwid: widgetId || null,
+      ...(apiKey !== undefined ? { fak: apiKey || null } : {}),
+    });
+    await cacheInvalidatePrefix("reviews:google:");
+    res.json({ ok: true, featurableWidgetId: widgetId || null });
+  }
+);
+
+/**
  * GET /api/reviews/google
  * Fetches live rating, review count, AI review summary, attribution links,
- * and latest 6-7 reviews (via GBP OAuth when approved, or Places API fallback),
+ * and latest 6-7 reviews (priority: Live GBP OAuth -> Places API -> Temporary Featurable -> Temporary MongoDB curated),
  * cached for 6 hours in Redis / in-memory store.
  */
 reviewsRouter.get("/google", async (req: Request, res: Response) => {
@@ -1029,6 +1212,16 @@ reviewsRouter.get("/google", async (req: Request, res: Response) => {
   const gbpResult = await fetchLatestGbpReviews(placeId, reviewsUri, limit);
   const gbpSession = await loadGbpSession(placeId);
   const gbpConnected = Boolean(gbpSession?.rtok || env.googleGbpRefreshToken);
+  const featurableWidgetId = (
+    gbpSession?.fwid ||
+    env.featurableWidgetId ||
+    ""
+  ).trim();
+  const featurableApiKey = (
+    gbpSession?.fak ||
+    env.featurableApiKey ||
+    ""
+  ).trim();
 
   const placesMappedReviews: GoogleReviewItem[] = (placesData?.reviews || [])
     .reduce<GoogleReviewItem[]>((acc, item, idx) => {
@@ -1059,17 +1252,37 @@ reviewsRouter.get("/google", async (req: Request, res: Response) => {
       ? gbpResult.reviews.slice(0, limit)
       : placesMappedReviews;
 
-  // Automatic replacement: once live GBP / Places API returns reviews (>0), temporary curated reviews are replaced automatically
+  // Temporary Bridge: Featurable -> MongoDB Curated `crv`, BOTH automatically replaced once live GBP API approves (>0)
+  const featurableResult =
+    liveReviews.length === 0 && featurableWidgetId
+      ? await fetchFeaturableReviews(
+          featurableWidgetId,
+          featurableApiKey,
+          reviewsUri,
+          limit
+        )
+      : { reviews: [] };
+
   const curatedReviews =
-    liveReviews.length === 0 ? await loadCuratedReviews(placeId, limit) : [];
-  const finalReviews = liveReviews.length > 0 ? liveReviews : curatedReviews;
+    liveReviews.length === 0 && featurableResult.reviews.length === 0
+      ? await loadCuratedReviews(placeId, limit)
+      : [];
+
+  const finalReviews =
+    liveReviews.length > 0
+      ? liveReviews
+      : featurableResult.reviews.length > 0
+        ? featurableResult.reviews
+        : curatedReviews;
 
   const finalRating =
     typeof placesData?.rating === "number" && placesData.rating > 0
       ? placesData.rating
       : typeof gbpResult?.averageRating === "number"
         ? gbpResult.averageRating
-        : 0;
+        : typeof featurableResult.averageRating === "number"
+          ? featurableResult.averageRating
+          : 0;
 
   const finalCount =
     typeof placesData?.userRatingCount === "number" &&
@@ -1077,17 +1290,25 @@ reviewsRouter.get("/google", async (req: Request, res: Response) => {
       ? placesData.userRatingCount
       : typeof gbpResult?.totalReviewCount === "number"
         ? gbpResult.totalReviewCount
-        : 0;
+        : typeof featurableResult.totalReviewCount === "number"
+          ? featurableResult.totalReviewCount
+          : 0;
 
   if (!placesData && finalReviews.length === 0) {
     res.json(
       buildFallbackPayload(
-        !env.googlePlacesApiKey && !gbpConnected ? "unconfigured" : "error",
+        !env.googlePlacesApiKey && !gbpConnected && !featurableWidgetId
+          ? "unconfigured"
+          : "error",
         gbpResult?.statusMessage ||
+          featurableResult.statusMessage ||
           placesErrMsg ||
           "Google Places / GBP credentials are not configured on backend.",
         {
           gbpConnected,
+          featurableConfigured: Boolean(featurableWidgetId),
+          featurableWidgetId: featurableWidgetId || undefined,
+          featurableStatusMessage: featurableResult.statusMessage,
           gbpAccountName: gbpResult?.accountName || gbpSession?.accn || undefined,
           gbpLocationName: gbpResult?.locationName || gbpSession?.locn || undefined,
           gbpStatusMessage: gbpResult?.statusMessage || gbpSession?.err || undefined,
@@ -1102,9 +1323,11 @@ reviewsRouter.get("/google", async (req: Request, res: Response) => {
       ? "google_gbp_oauth"
       : placesMappedReviews.length > 0
         ? "google_places_new"
-        : curatedReviews.length > 0
-          ? "google_curated_temp"
-          : "google_places_new";
+        : featurableResult.reviews.length > 0
+          ? "featurable_temp"
+          : curatedReviews.length > 0
+            ? "google_curated_temp"
+            : "google_places_new";
 
   const payload: GooglePlaceReviewsPayload = {
     ok: true,
@@ -1125,6 +1348,9 @@ reviewsRouter.get("/google", async (req: Request, res: Response) => {
     reviews: finalReviews,
     reviewsLimit: limit,
     temporaryCuratedCount: curatedReviews.length,
+    featurableConfigured: Boolean(featurableWidgetId),
+    featurableWidgetId: featurableWidgetId || undefined,
+    featurableStatusMessage: featurableResult.statusMessage,
     gbpOauthConfigured: isOauthConfigured(),
     gbpConnected,
     gbpAccountName: gbpResult?.accountName || gbpSession?.accn || undefined,

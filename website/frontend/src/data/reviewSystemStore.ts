@@ -426,6 +426,7 @@ export interface GooglePlaceSummaryData {
   source:
     | "google_gbp_oauth"
     | "google_places_new"
+    | "featurable_temp"
     | "google_curated_temp"
     | "unconfigured"
     | "error";
@@ -443,6 +444,9 @@ export interface GooglePlaceSummaryData {
   reviews: GoogleReviewItem[];
   reviewsLimit?: number;
   temporaryCuratedCount?: number;
+  featurableConfigured?: boolean;
+  featurableWidgetId?: string;
+  featurableStatusMessage?: string;
   gbpOauthConfigured?: boolean;
   gbpConnected?: boolean;
   gbpAccountName?: string;
@@ -450,6 +454,26 @@ export interface GooglePlaceSummaryData {
   gbpStatusMessage?: string;
   fetchedAt: string;
   message?: string;
+}
+
+export async function saveFeaturableWidgetConfig(
+  widgetId: string,
+  apiKey?: string
+): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/api/reviews/featurable/config`, {
+      method: "POST",
+      headers: buildAdminHeaders(undefined, true),
+      body: JSON.stringify({ widgetId, apiKey }),
+    });
+    if (res.ok) {
+      cachedGooglePlaceData = null;
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 export interface CreateCuratedReviewInput {

@@ -358,6 +358,8 @@ const googleBusinessSessionSchema = new Schema(
     locn: { type: String, default: null },
     lref: { type: Date, default: null },
     err: { type: String, default: null },
+    fwid: { type: String, default: null },
+    fak: { type: String, default: null },
   },
   { ...BASE_OPTS, collection: "gbs" }
 );

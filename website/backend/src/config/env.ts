@@ -96,6 +96,8 @@ export const env = {
     15,
     Math.max(1, parsePositiveInt(process.env.GOOGLE_REVIEWS_LIMIT, 7))
   ),
+  featurableWidgetId: (process.env.FEATURABLE_WIDGET_ID || "").trim(),
+  featurableApiKey: (process.env.FEATURABLE_API_KEY || "").trim(),
 
   // Secrets
   jwtSecret: process.env.JWT_SECRET || "dev-jwt-secret-change-in-production",
