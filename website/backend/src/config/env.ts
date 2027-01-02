@@ -80,11 +80,22 @@ export const env = {
   ).trim(),
   cloudinaryFolder: (process.env.CLOUDINARY_FOLDER || "radha-travels").trim(),
 
-  // Google Places API (New)
+  // Google Places API (New) & Google Business Profile OAuth
   googlePlacesApiKey: (process.env.GOOGLE_PLACES_API_KEY || "").trim(),
   googlePlaceId: (
     process.env.GOOGLE_PLACE_ID || "ChIJnwBHwoTpwjsRjcsWto8wWwc"
   ).trim(),
+  googleOauthClientId: (process.env.GOOGLE_OAUTH_CLIENT_ID || "").trim(),
+  googleOauthClientSecret: (
+    process.env.GOOGLE_OAUTH_CLIENT_SECRET || ""
+  ).trim(),
+  googleGbpRefreshToken: (process.env.GOOGLE_GBP_REFRESH_TOKEN || "").trim(),
+  googleGbpAccountId: (process.env.GOOGLE_GBP_ACCOUNT_ID || "").trim(),
+  googleGbpLocationId: (process.env.GOOGLE_GBP_LOCATION_ID || "").trim(),
+  googleReviewsLimit: Math.min(
+    15,
+    Math.max(1, parsePositiveInt(process.env.GOOGLE_REVIEWS_LIMIT, 7))
+  ),
 
   // Secrets
   jwtSecret: process.env.JWT_SECRET || "dev-jwt-secret-change-in-production",

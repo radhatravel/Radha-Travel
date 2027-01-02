@@ -346,6 +346,24 @@ const whatsappBotSessionSchema = new Schema(
 whatsappBotSessionSchema.index({ snam: 1 }, { unique: true });
 whatsappBotSessionSchema.index({ shk: 1, upd: -1 });
 
+// 11. GoogleBusinessSessions (`gbs`) — Shard key: { shk: 1, pid: 1 }
+const googleBusinessSessionSchema = new Schema(
+  {
+    shk: { type: String, required: true },
+    pid: { type: String, required: true },
+    rtok: { type: String, default: null },
+    atok: { type: String, default: null },
+    aexp: { type: Date, default: null },
+    accn: { type: String, default: null },
+    locn: { type: String, default: null },
+    lref: { type: Date, default: null },
+    err: { type: String, default: null },
+  },
+  { ...BASE_OPTS, collection: "gbs" }
+);
+googleBusinessSessionSchema.index({ pid: 1 }, { unique: true });
+googleBusinessSessionSchema.index({ shk: 1, upd: -1 });
+
 export const PackageModel =
   mongoose.models.Package || mongoose.model("Package", packageSchema);
 export const CustomerModel =
@@ -368,6 +386,9 @@ export const AuditLogModel =
 export const WhatsappBotSessionModel =
   mongoose.models.WhatsappBotSession ||
   mongoose.model("WhatsappBotSession", whatsappBotSessionSchema);
+export const GoogleBusinessSessionModel =
+  mongoose.models.GoogleBusinessSession ||
+  mongoose.model("GoogleBusinessSession", googleBusinessSessionSchema);
 
 /**
  * Ensures rolling per-document TTL indexes (`cal`, `msg`, `ntf`, `aud`) exist

@@ -24,8 +24,10 @@ import {
   DEFAULT_KEYWORDS,
   GOOGLE_PROFILE_URL,
   INITIAL_MOCK_REVIEWS,
+  disconnectGoogleBusiness,
   fetchGooglePlaceReviews,
   generateSeoReview,
+  getGoogleBusinessConnectUrl,
   loadAdminConfig,
   loadPublicReviews,
   saveAdminConfig,
@@ -134,6 +136,21 @@ export function AdminReviewPanel({
           ? `Synced ${data.rating}/5 (${data.userRatingCount} reviews, ${data.reviews.length} text items).`
           : `Sync note: ${data.message || data.source}`
       );
+    }
+    setGoogleSyncing(false);
+  };
+
+  const handleDisconnectGbp = async () => {
+    setGoogleSyncing(true);
+    const disconnected = await disconnectGoogleBusiness();
+    if (disconnected) {
+      onAuditAction?.(
+        "GBP_OAUTH_DISCONNECTED",
+        "Google Business Profile",
+        "Disconnected Google Business Profile OAuth link."
+      );
+      const refreshed = await fetchGooglePlaceReviews(true);
+      if (refreshed) setGooglePlace(refreshed);
     }
     setGoogleSyncing(false);
   };
@@ -754,7 +771,26 @@ export function AdminReviewPanel({
                     {googlePlace?.displayName || "Radha Travel"}
                   </h2>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {googlePlace?.gbpOauthConfigured && !googlePlace.gbpConnected && (
+                    <a
+                      href={getGoogleBusinessConnectUrl()}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+                    >
+                      <span>Connect Google Business</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                  {googlePlace?.gbpConnected && (
+                    <button
+                      type="button"
+                      onClick={handleDisconnectGbp}
+                      disabled={googleSyncing}
+                      className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 text-xs font-semibold text-rose-700 cursor-pointer disabled:opacity-60"
+                    >
+                      Disconnect GBP
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleRefreshGoogleSync}
@@ -790,10 +826,28 @@ export function AdminReviewPanel({
                     </span>
                     <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-semibold text-emerald-700">
                       {googlePlace.reviews.length > 0
-                        ? `${googlePlace.reviews.length} individual review texts synced`
+                        ? `Latest ${googlePlace.reviews.length} reviews synced (${googlePlace.source === "google_gbp_oauth" ? "GBP OAuth" : "Places API"})`
                         : "Live Rating & Summary Active"}
                     </span>
+                    <span
+                      className={`rounded-full border px-3 py-1 font-semibold ${
+                        googlePlace.gbpConnected
+                          ? "bg-blue-50 border-blue-200 text-blue-700"
+                          : "bg-slate-50 border-slate-200 text-slate-600"
+                      }`}
+                    >
+                      {googlePlace.gbpConnected
+                        ? "GBP OAuth Connected"
+                        : googlePlace.gbpOauthConfigured
+                          ? "GBP OAuth Ready (Click Connect)"
+                          : "GBP OAuth Env Not Set"}
+                    </span>
                   </div>
+                  {googlePlace.gbpStatusMessage && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 leading-relaxed">
+                      <strong>GBP Sync Status:</strong> {googlePlace.gbpStatusMessage}
+                    </div>
+                  )}
                   {googlePlace.reviewSummary && (
                     <div className="rounded-xl border border-[#e6dccb] bg-[#faf7f2] p-3 text-xs text-[#3a4250] leading-relaxed">
                       <p>{googlePlace.reviewSummary}</p>

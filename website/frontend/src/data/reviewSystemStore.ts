@@ -423,7 +423,7 @@ export interface GoogleReviewItem {
 
 export interface GooglePlaceSummaryData {
   ok: boolean;
-  source: "google_places_new" | "unconfigured" | "error";
+  source: "google_gbp_oauth" | "google_places_new" | "unconfigured" | "error";
   cached: boolean;
   placeId: string;
   displayName: string;
@@ -436,8 +436,36 @@ export interface GooglePlaceSummaryData {
   reviewsUri: string;
   writeAReviewUri: string;
   reviews: GoogleReviewItem[];
+  reviewsLimit?: number;
+  gbpOauthConfigured?: boolean;
+  gbpConnected?: boolean;
+  gbpAccountName?: string;
+  gbpLocationName?: string;
+  gbpStatusMessage?: string;
   fetchedAt: string;
   message?: string;
+}
+
+export function getGoogleBusinessConnectUrl(returnTo?: string): string {
+  const target = returnTo || (typeof window !== "undefined" ? window.location.href : "");
+  return `${API_BASE}/api/reviews/google/oauth/start${
+    target ? `?returnTo=${encodeURIComponent(target)}` : ""
+  }`;
+}
+
+export async function disconnectGoogleBusiness(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/api/reviews/google/oauth/disconnect`, {
+      method: "POST",
+    });
+    if (res.ok) {
+      cachedGooglePlaceData = null;
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 let cachedGooglePlaceData: GooglePlaceSummaryData | null = null;
