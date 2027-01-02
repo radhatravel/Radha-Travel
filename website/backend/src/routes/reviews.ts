@@ -1,9 +1,13 @@
 import crypto from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { env } from "../config/env";
-import { GoogleBusinessSessionModel } from "../db/models";
+import {
+  CuratedGoogleReviewModel,
+  GoogleBusinessSessionModel,
+} from "../db/models";
 import { isMongoConnected } from "../db/mongo";
 import { cacheGetJson, cacheInvalidatePrefix, cacheSetJson } from "../db/redis";
+import { requireCrmAdminIfConfigured } from "../middleware/auth";
 
 export const reviewsRouter = Router();
 
@@ -27,7 +31,12 @@ export interface GoogleReviewItem {
 
 export interface GooglePlaceReviewsPayload {
   ok: boolean;
-  source: "google_gbp_oauth" | "google_places_new" | "unconfigured" | "error";
+  source:
+    | "google_gbp_oauth"
+    | "google_places_new"
+    | "google_curated_temp"
+    | "unconfigured"
+    | "error";
   cached: boolean;
   placeId: string;
   displayName: string;
@@ -41,6 +50,7 @@ export interface GooglePlaceReviewsPayload {
   writeAReviewUri: string;
   reviews: GoogleReviewItem[];
   reviewsLimit: number;
+  temporaryCuratedCount?: number;
   gbpOauthConfigured: boolean;
   gbpConnected: boolean;
   gbpAccountName?: string;
@@ -48,6 +58,47 @@ export interface GooglePlaceReviewsPayload {
   gbpStatusMessage?: string;
   fetchedAt: string;
   message?: string;
+}
+
+const memoryCuratedReviews = new Map<string, GoogleReviewItem[]>();
+
+async function loadCuratedReviews(
+  placeId: string,
+  limit: number
+): Promise<GoogleReviewItem[]> {
+  if (isMongoConnected()) {
+    try {
+      const docs = await CuratedGoogleReviewModel.find({
+        shk: "grev",
+        pid: placeId,
+      })
+        .sort({ srt: 1, upd: -1 })
+        .limit(limit)
+        .lean<
+          Array<{
+            _id: unknown;
+            nam: string;
+            rat: number;
+            txt: string;
+            tim?: string;
+            url?: string | null;
+            crt?: Date;
+          }>
+        >();
+      return docs.map((d) => ({
+        id: String(d._id),
+        authorName: d.nam,
+        rating: d.rat,
+        comment: d.txt,
+        relativeTime: d.tim || "Google Review",
+        publishTime: d.crt ? new Date(d.crt).toISOString() : undefined,
+        googleMapsUri: d.url || DEFAULT_MAPS_URL,
+      }));
+    } catch (err) {
+      console.warn("[reviews/curated] Mongo read failed:", err);
+    }
+  }
+  return (memoryCuratedReviews.get(placeId) || []).slice(0, limit);
 }
 
 interface StoredGbpAuth {
@@ -791,6 +842,130 @@ reviewsRouter.post(
 );
 
 /**
+ * GET /api/reviews/curated
+ * Lists temporary curated Google reviews (MongoDB `crv`) shown while GBP API quota is pending.
+ */
+reviewsRouter.get("/curated", async (_req: Request, res: Response) => {
+  const placeId = env.googlePlaceId || "ChIJnwBHwoTpwjsRjcsWto8wWwc";
+  const items = await loadCuratedReviews(placeId, 20);
+  res.json({ ok: true, count: items.length, items });
+});
+
+/**
+ * POST /api/reviews/curated
+ * Adds one review or bulk `items[]` (capped at latest 7) into MongoDB `crv`,
+ * invalidating the cached `/api/reviews/google` response.
+ */
+reviewsRouter.post(
+  "/curated",
+  requireCrmAdminIfConfigured,
+  async (req: Request, res: Response) => {
+    const placeId = env.googlePlaceId || "ChIJnwBHwoTpwjsRjcsWto8wWwc";
+    const body = req.body as {
+      replaceAll?: boolean;
+      items?: Array<{
+        authorName?: string;
+        rating?: number;
+        comment?: string;
+        relativeTime?: string;
+        googleMapsUri?: string;
+        routeTaken?: string;
+        sortOrder?: number;
+      }>;
+      authorName?: string;
+      rating?: number;
+      comment?: string;
+      relativeTime?: string;
+      googleMapsUri?: string;
+      routeTaken?: string;
+      sortOrder?: number;
+    };
+
+    const rawItems = Array.isArray(body.items) ? body.items : [body];
+    const cleaned = rawItems
+      .map((item, idx) => ({
+        nam: String(item.authorName || "").trim(),
+        rat: Math.max(1, Math.min(5, Math.round(Number(item.rating || 5)))),
+        txt: String(item.comment || "").trim(),
+        tim: String(item.relativeTime || "Google Review").trim() || "Google Review",
+        url: String(item.googleMapsUri || "").trim() || null,
+        rte:
+          String(item.routeTaken || "Google Verified Review").trim() ||
+          "Google Verified Review",
+        srt:
+          typeof item.sortOrder === "number" && Number.isFinite(item.sortOrder)
+            ? item.sortOrder
+            : idx + 1,
+      }))
+      .filter((x) => x.nam.length > 0 && x.txt.length > 0);
+
+    if (cleaned.length === 0) {
+      res.status(400).json({
+        ok: false,
+        error: "Please provide authorName and comment for each review.",
+      });
+      return;
+    }
+
+    if (isMongoConnected()) {
+      if (body.replaceAll) {
+        await CuratedGoogleReviewModel.deleteMany({ shk: "grev", pid: placeId });
+      }
+      const docs = await CuratedGoogleReviewModel.insertMany(
+        cleaned.map((item) => ({
+          shk: "grev",
+          pid: placeId,
+          ...item,
+        }))
+      );
+      await cacheInvalidatePrefix("reviews:google:");
+      const items = await loadCuratedReviews(placeId, 20);
+      res.status(201).json({ ok: true, inserted: docs.length, items });
+      return;
+    }
+
+    const prev = body.replaceAll ? [] : memoryCuratedReviews.get(placeId) || [];
+    const inserted: GoogleReviewItem[] = cleaned.map((item, idx) => ({
+      id: `mem-curated-${Date.now()}-${idx}`,
+      authorName: item.nam,
+      rating: item.rat,
+      comment: item.txt,
+      relativeTime: item.tim,
+      googleMapsUri: item.url || DEFAULT_MAPS_URL,
+    }));
+    const next = [...inserted, ...prev];
+    memoryCuratedReviews.set(placeId, next);
+    await cacheInvalidatePrefix("reviews:google:");
+    res.status(201).json({ ok: true, inserted: inserted.length, items: next });
+  }
+);
+
+/**
+ * DELETE /api/reviews/curated/:id
+ * Removes a temporary curated review from MongoDB `crv` and refreshes cache.
+ */
+reviewsRouter.delete(
+  "/curated/:id",
+  requireCrmAdminIfConfigured,
+  async (req: Request, res: Response) => {
+    const placeId = env.googlePlaceId || "ChIJnwBHwoTpwjsRjcsWto8wWwc";
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    if (isMongoConnected()) {
+      await CuratedGoogleReviewModel.findByIdAndDelete(id).catch(() => null);
+    } else {
+      const prev = memoryCuratedReviews.get(placeId) || [];
+      memoryCuratedReviews.set(
+        placeId,
+        prev.filter((item) => item.id !== id)
+      );
+    }
+    await cacheInvalidatePrefix("reviews:google:");
+    const items = await loadCuratedReviews(placeId, 20);
+    res.json({ ok: true, items });
+  }
+);
+
+/**
  * GET /api/reviews/google
  * Fetches live rating, review count, AI review summary, attribution links,
  * and latest 6-7 reviews (via GBP OAuth when approved, or Places API fallback),
@@ -879,10 +1054,15 @@ reviewsRouter.get("/google", async (req: Request, res: Response) => {
     }, [])
     .slice(0, limit);
 
-  const finalReviews =
+  const liveReviews =
     gbpResult && gbpResult.reviews.length > 0
       ? gbpResult.reviews.slice(0, limit)
       : placesMappedReviews;
+
+  // Automatic replacement: once live GBP / Places API returns reviews (>0), temporary curated reviews are replaced automatically
+  const curatedReviews =
+    liveReviews.length === 0 ? await loadCuratedReviews(placeId, limit) : [];
+  const finalReviews = liveReviews.length > 0 ? liveReviews : curatedReviews;
 
   const finalRating =
     typeof placesData?.rating === "number" && placesData.rating > 0
@@ -899,7 +1079,7 @@ reviewsRouter.get("/google", async (req: Request, res: Response) => {
         ? gbpResult.totalReviewCount
         : 0;
 
-  if (!placesData && (!gbpResult || gbpResult.reviews.length === 0)) {
+  if (!placesData && finalReviews.length === 0) {
     res.json(
       buildFallbackPayload(
         !env.googlePlacesApiKey && !gbpConnected ? "unconfigured" : "error",
@@ -917,12 +1097,18 @@ reviewsRouter.get("/google", async (req: Request, res: Response) => {
     return;
   }
 
+  const resolvedSource: GooglePlaceReviewsPayload["source"] =
+    gbpResult && gbpResult.reviews.length > 0
+      ? "google_gbp_oauth"
+      : placesMappedReviews.length > 0
+        ? "google_places_new"
+        : curatedReviews.length > 0
+          ? "google_curated_temp"
+          : "google_places_new";
+
   const payload: GooglePlaceReviewsPayload = {
     ok: true,
-    source:
-      gbpResult && gbpResult.reviews.length > 0
-        ? "google_gbp_oauth"
-        : "google_places_new",
+    source: resolvedSource,
     cached: false,
     placeId: placesData?.id || placeId,
     displayName: placesData?.displayName?.text || "Radha Travel",
@@ -938,6 +1124,7 @@ reviewsRouter.get("/google", async (req: Request, res: Response) => {
     writeAReviewUri,
     reviews: finalReviews,
     reviewsLimit: limit,
+    temporaryCuratedCount: curatedReviews.length,
     gbpOauthConfigured: isOauthConfigured(),
     gbpConnected,
     gbpAccountName: gbpResult?.accountName || gbpSession?.accn || undefined,

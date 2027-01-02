@@ -11,7 +11,7 @@ export interface PublicReview {
   profileUrl?: string;
 }
 
-import { API_BASE } from "./apiConfig";
+import { API_BASE, buildAdminHeaders } from "./apiConfig";
 
 export type KeywordCategory = "trip" | "fleet" | "experience";
 
@@ -423,7 +423,12 @@ export interface GoogleReviewItem {
 
 export interface GooglePlaceSummaryData {
   ok: boolean;
-  source: "google_gbp_oauth" | "google_places_new" | "unconfigured" | "error";
+  source:
+    | "google_gbp_oauth"
+    | "google_places_new"
+    | "google_curated_temp"
+    | "unconfigured"
+    | "error";
   cached: boolean;
   placeId: string;
   displayName: string;
@@ -437,6 +442,7 @@ export interface GooglePlaceSummaryData {
   writeAReviewUri: string;
   reviews: GoogleReviewItem[];
   reviewsLimit?: number;
+  temporaryCuratedCount?: number;
   gbpOauthConfigured?: boolean;
   gbpConnected?: boolean;
   gbpAccountName?: string;
@@ -444,6 +450,65 @@ export interface GooglePlaceSummaryData {
   gbpStatusMessage?: string;
   fetchedAt: string;
   message?: string;
+}
+
+export interface CreateCuratedReviewInput {
+  authorName: string;
+  rating: number;
+  comment: string;
+  relativeTime?: string;
+  googleMapsUri?: string;
+}
+
+export async function fetchCuratedGoogleReviews(): Promise<GoogleReviewItem[]> {
+  try {
+    const res = await fetch(`${API_BASE}/api/reviews/curated`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { ok?: boolean; items?: GoogleReviewItem[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function createCuratedGoogleReview(
+  input: CreateCuratedReviewInput
+): Promise<GoogleReviewItem[] | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/reviews/curated`, {
+      method: "POST",
+      headers: buildAdminHeaders(undefined, true),
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) return null;
+    cachedGooglePlaceData = null;
+    const data = (await res.json()) as { items?: GoogleReviewItem[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteCuratedGoogleReview(
+  id: string
+): Promise<GoogleReviewItem[] | null> {
+  try {
+    const res = await fetch(
+      `${API_BASE}/api/reviews/curated/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        headers: buildAdminHeaders(),
+      }
+    );
+    if (!res.ok) return null;
+    cachedGooglePlaceData = null;
+    const data = (await res.json()) as { items?: GoogleReviewItem[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return null;
+  }
 }
 
 export function getGoogleBusinessConnectUrl(returnTo?: string): string {

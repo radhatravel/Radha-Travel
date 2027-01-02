@@ -364,6 +364,23 @@ const googleBusinessSessionSchema = new Schema(
 googleBusinessSessionSchema.index({ pid: 1 }, { unique: true });
 googleBusinessSessionSchema.index({ shk: 1, upd: -1 });
 
+// 12. CuratedGoogleReviews (`crv`) — Temporary 6-7 real Google review links/texts until GBP API quota unlocks; Shard key: { shk: 1, pid: 1 }
+const curatedGoogleReviewSchema = new Schema(
+  {
+    shk: { type: String, required: true },
+    pid: { type: String, required: true },
+    nam: { type: String, required: true },
+    rat: { type: Number, required: true, min: 1, max: 5, default: 5 },
+    txt: { type: String, required: true },
+    tim: { type: String, default: "Google Review" },
+    url: { type: String, default: null },
+    rte: { type: String, default: "Google Verified Review" },
+    srt: { type: Number, default: 0 },
+  },
+  { ...BASE_OPTS, collection: "crv" }
+);
+curatedGoogleReviewSchema.index({ shk: 1, pid: 1, srt: 1, upd: -1 });
+
 export const PackageModel =
   mongoose.models.Package || mongoose.model("Package", packageSchema);
 export const CustomerModel =
@@ -389,6 +406,9 @@ export const WhatsappBotSessionModel =
 export const GoogleBusinessSessionModel =
   mongoose.models.GoogleBusinessSession ||
   mongoose.model("GoogleBusinessSession", googleBusinessSessionSchema);
+export const CuratedGoogleReviewModel =
+  mongoose.models.CuratedGoogleReview ||
+  mongoose.model("CuratedGoogleReview", curatedGoogleReviewSchema);
 
 /**
  * Ensures rolling per-document TTL indexes (`cal`, `msg`, `ntf`, `aud`) exist

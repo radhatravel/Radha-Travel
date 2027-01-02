@@ -24,7 +24,10 @@ import {
   DEFAULT_KEYWORDS,
   GOOGLE_PROFILE_URL,
   INITIAL_MOCK_REVIEWS,
+  createCuratedGoogleReview,
+  deleteCuratedGoogleReview,
   disconnectGoogleBusiness,
+  fetchCuratedGoogleReviews,
   fetchGooglePlaceReviews,
   generateSeoReview,
   getGoogleBusinessConnectUrl,
@@ -34,6 +37,7 @@ import {
   savePublicReviews,
   testGeminiApiKey,
   type GooglePlaceSummaryData,
+  type GoogleReviewItem,
   type KeywordCategory,
   type PublicReview,
   type ReviewAdminConfig,
@@ -101,6 +105,13 @@ export function AdminReviewPanel({
     null
   );
   const [googleSyncing, setGoogleSyncing] = useState(false);
+  const [curatedReviews, setCuratedReviews] = useState<GoogleReviewItem[]>([]);
+  const [curAuthorName, setCurAuthorName] = useState("");
+  const [curRating, setCurRating] = useState(5);
+  const [curTimeLabel, setCurTimeLabel] = useState("Recent Google Review");
+  const [curMapsUrl, setCurMapsUrl] = useState("");
+  const [curComment, setCurComment] = useState("");
+  const [curSaving, setCurSaving] = useState(false);
 
   // Search & Filters for Keywords and Reviews
   const [kwFilterCat, setKwFilterCat] = useState<"all" | KeywordCategory>("all");
@@ -119,10 +130,54 @@ export function AdminReviewPanel({
     fetchGooglePlaceReviews().then((data) => {
       if (active && data) setGooglePlace(data);
     });
+    fetchCuratedGoogleReviews().then((items) => {
+      if (active) setCuratedReviews(items);
+    });
     return () => {
       active = false;
     };
   }, []);
+
+  const handleSaveCuratedReview = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!curAuthorName.trim() || !curComment.trim()) return;
+    setCurSaving(true);
+    const updated = await createCuratedGoogleReview({
+      authorName: curAuthorName.trim(),
+      rating: curRating,
+      comment: curComment.trim(),
+      relativeTime: curTimeLabel.trim() || "Google Review",
+      googleMapsUri: curMapsUrl.trim() || undefined,
+    });
+    if (updated) {
+      setCuratedReviews(updated);
+      setCurAuthorName("");
+      setCurMapsUrl("");
+      setCurComment("");
+      onAuditAction?.(
+        "CURATED_GOOGLE_REVIEW_ADDED",
+        curAuthorName.trim(),
+        "Added temporary real Google review to MongoDB (auto-replaced when GBP quota approves)."
+      );
+      const refreshed = await fetchGooglePlaceReviews(true);
+      if (refreshed) setGooglePlace(refreshed);
+    }
+    setCurSaving(false);
+  };
+
+  const handleDeleteCuratedReview = async (id: string, name: string) => {
+    const updated = await deleteCuratedGoogleReview(id);
+    if (updated) {
+      setCuratedReviews(updated);
+      onAuditAction?.(
+        "CURATED_GOOGLE_REVIEW_REMOVED",
+        name,
+        "Removed temporary Google review from MongoDB."
+      );
+      const refreshed = await fetchGooglePlaceReviews(true);
+      if (refreshed) setGooglePlace(refreshed);
+    }
+  };
 
   const handleRefreshGoogleSync = async () => {
     setGoogleSyncing(true);
@@ -826,7 +881,13 @@ export function AdminReviewPanel({
                     </span>
                     <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-semibold text-emerald-700">
                       {googlePlace.reviews.length > 0
-                        ? `Latest ${googlePlace.reviews.length} reviews synced (${googlePlace.source === "google_gbp_oauth" ? "GBP OAuth" : "Places API"})`
+                        ? `Latest ${googlePlace.reviews.length} reviews (${
+                            googlePlace.source === "google_gbp_oauth"
+                              ? "Live GBP OAuth"
+                              : googlePlace.source === "google_curated_temp"
+                                ? "Temp Real Google Links"
+                                : "Places API"
+                          })`
                         : "Live Rating & Summary Active"}
                     </span>
                     <span
@@ -869,6 +930,119 @@ export function AdminReviewPanel({
                   {googlePlace?.message ||
                     "Connect GOOGLE_PLACES_API_KEY in backend environment to stream live Google rating, review count, and summary."}
                 </p>
+              )}
+            </div>
+
+            {/* Temporary Real Google Reviews (7 Slots — Auto-Replaced When GBP API Approves) */}
+            <div className="rounded-[22px] border border-[#dfd6c7] bg-white p-5 sm:p-6 shadow-2xs flex flex-col gap-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#c58800]">
+                    Temporary Patch ({curatedReviews.length}/7 Active)
+                  </span>
+                  <h2 className="font-display text-lg font-semibold text-[#161b22]">
+                    Real Google Reviews &amp; Maps Links
+                  </h2>
+                </div>
+                <span className="rounded-full bg-[#faf7f2] border border-[#dfd6c7] px-3 py-1 text-[11px] font-semibold text-[#06214c]">
+                  Auto-replaced when Google GBP quota goes live
+                </span>
+              </div>
+
+              <form onSubmit={handleSaveCuratedReview} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <input
+                  type="text"
+                  required
+                  value={curAuthorName}
+                  onChange={(e) => setCurAuthorName(e.target.value)}
+                  placeholder="Reviewer Name *"
+                  className="sm:col-span-5 h-9.5 rounded-xl border border-[#dfd6c7] bg-[#faf7f2] px-3 text-xs text-[#161b22] outline-none focus:border-[#06214c]"
+                />
+                <select
+                  value={curRating}
+                  onChange={(e) => setCurRating(Number(e.target.value))}
+                  aria-label="Review star rating"
+                  className="sm:col-span-3 h-9.5 rounded-xl border border-[#dfd6c7] bg-[#faf7f2] px-3 text-xs font-semibold text-[#06214c] outline-none"
+                >
+                  <option value={5}>5 Stars</option>
+                  <option value={4}>4 Stars</option>
+                  <option value={3}>3 Stars</option>
+                </select>
+                <input
+                  type="text"
+                  value={curTimeLabel}
+                  onChange={(e) => setCurTimeLabel(e.target.value)}
+                  placeholder="When (e.g. 2 days ago)"
+                  className="sm:col-span-4 h-9.5 rounded-xl border border-[#dfd6c7] bg-[#faf7f2] px-3 text-xs text-[#161b22] outline-none focus:border-[#06214c]"
+                />
+                <input
+                  type="url"
+                  value={curMapsUrl}
+                  onChange={(e) => setCurMapsUrl(e.target.value)}
+                  placeholder="Google Maps Review Share Link (https://maps.app.goo.gl/...)"
+                  className="sm:col-span-12 h-9.5 rounded-xl border border-[#dfd6c7] bg-[#faf7f2] px-3 text-xs text-[#161b22] outline-none focus:border-[#06214c]"
+                />
+                <textarea
+                  rows={2}
+                  required
+                  value={curComment}
+                  onChange={(e) => setCurComment(e.target.value)}
+                  placeholder="Paste the exact review text from Google Maps *"
+                  className="sm:col-span-12 rounded-xl border border-[#dfd6c7] bg-[#faf7f2] p-3 text-xs text-[#161b22] outline-none focus:border-[#06214c] resize-none"
+                />
+                <div className="sm:col-span-12 flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={curSaving}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#06214c] hover:bg-[#041633] px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {curSaving ? "Saving..." : "Add Real Review"}
+                  </button>
+                </div>
+              </form>
+
+              {curatedReviews.length > 0 && (
+                <div className="divide-y divide-[#efe7d8]">
+                  {curatedReviews.map((item) => (
+                    <div
+                      key={item.id}
+                      className="py-2.5 flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#161b22]">
+                          {item.authorName}{" "}
+                          <span className="font-medium text-[#5a6270]">
+                            · {item.rating}/5 · {item.relativeTime || "Google"}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#47505e] line-clamp-2">
+                          {item.comment}
+                        </p>
+                        {item.googleMapsUri && (
+                          <a
+                            href={item.googleMapsUri}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold text-[#1e40af] hover:underline"
+                          >
+                            Open Google Review Link <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleDeleteCuratedReview(item.id, item.authorName)
+                        }
+                        aria-label={`Remove ${item.authorName}`}
+                        className="shrink-0 p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 
